@@ -8,3 +8,5 @@ self-hosted-runner:
     - namespace-profile-mac-large
     - namespace-profile-mac-large-xcode26
     - namespace-profile-16x32-windows-2022-gpui
+    # A cache tag moves a job onto its own Namespace cache volume.
+    - namespace-profile-*;overrides.cache-tag=gpui-*

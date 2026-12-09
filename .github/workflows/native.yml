@@ -98,8 +98,9 @@ jobs:
         include:
           - platform: macOS
             runner: namespace-profile-mac-small
+          # The two macOS Clippy builds would otherwise replace each other's cache.
           - platform: macOS Intel
-            runner: namespace-profile-mac-small
+            runner: namespace-profile-mac-small;overrides.cache-tag=gpui-clippy-macos-intel
             target: x86_64-apple-darwin
           - platform: Windows
             runner: namespace-profile-16x32-windows-2022-gpui
@@ -128,7 +129,9 @@ jobs:
 
   examples:
     name: Examples
-    runs-on: namespace-profile-8x16-ubuntu-2204
+    # Jobs on one runner profile share a cache volume, and the job that
+    # finishes last replaces it. A cache tag gives this build its own volume.
+    runs-on: namespace-profile-8x16-ubuntu-2204;overrides.cache-tag=gpui-examples
     timeout-minutes: 60
     steps:
       - *harden_linux
@@ -141,7 +144,7 @@ jobs:
 
   linux_features:
     name: Linux features (${{ matrix.backend }})
-    runs-on: namespace-profile-8x16-ubuntu-2204
+    runs-on: namespace-profile-8x16-ubuntu-2204;overrides.cache-tag=gpui-features-${{ matrix.backend }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

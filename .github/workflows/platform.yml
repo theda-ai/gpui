@@ -28,7 +28,9 @@ jobs:
   linux:
     if: inputs.linux
     name: Linux ${{ matrix.backend }} window
-    runs-on: namespace-profile-16x32-ubuntu-2204
+    # Jobs on one runner profile share a cache volume, and the job that
+    # finishes last replaces it. A cache tag gives this build its own volume.
+    runs-on: namespace-profile-16x32-ubuntu-2204;overrides.cache-tag=gpui-smoke-${{ matrix.backend }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -105,7 +107,7 @@ jobs:
   metal:
     if: inputs.metal
     name: Headless Metal atlas uploads
-    runs-on: namespace-profile-mac-large
+    runs-on: namespace-profile-mac-large;overrides.cache-tag=gpui-metal
     timeout-minutes: 45
     env:
       BENCH_MEASUREMENT: wall-time
