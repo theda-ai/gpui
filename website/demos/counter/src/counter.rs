@@ -3,17 +3,19 @@ use gpui::{Context, IntoElement, Window, WindowAppearance, div, prelude::*, px, 
 #[derive(Default)]
 pub struct Counter {
     count: usize,
+    pub(crate) dark_override: Option<bool>,
 }
 
 impl Render for Counter {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (background, button, text) = match window.appearance() {
-            WindowAppearance::Light | WindowAppearance::VibrantLight => {
-                (0xf5f5f5, 0x171717, 0xffffff)
-            }
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => {
-                (0x171717, 0xe5e5e5, 0x171717)
-            }
+        let dark = self.dark_override.unwrap_or(matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        ));
+        let (background, button, text) = if dark {
+            (0x171717, 0xe5e5e5, 0x171717)
+        } else {
+            (0xf5f5f5, 0x171717, 0xffffff)
         };
 
         div()

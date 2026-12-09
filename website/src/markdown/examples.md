@@ -92,7 +92,7 @@ struct Counter {
 }
 
 impl Counter {
-    fn increment(&mut self, _: &Increment, _: &mut Window, cx: &mut Context<Self>) {
+    fn increment(&mut self, _action: &Increment, _window: &mut Window, cx: &mut Context<Self>) {
         self.count += 1;
         cx.notify();
     }

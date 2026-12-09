@@ -8,6 +8,9 @@ export const examplesRoot = fileURLToPath(
   new URL("../../../crates/gpui/examples/", import.meta.url),
 );
 const chaptersRoot = fileURLToPath(chaptersDirectory);
+const communityPage = fileURLToPath(
+  new URL("../markdown/community.md", import.meta.url),
+);
 
 const rustIncludePattern =
   /^([ \t]*)\{\{#include ([^\s:]+\.rs):(\d+):(\d+)\}\}[ \t]*$/gm;
@@ -72,7 +75,11 @@ function resolveExamplePath(chapter, path) {
 // Translate only the mdBook conventions used by the imported chapters.
 export function remarkGpuiDocs() {
   return (tree, file) => {
-    if (!file.path || !inside(chaptersRoot, file.path)) return;
+    if (
+      !file.path ||
+      (!inside(chaptersRoot, file.path) && file.path !== communityPage)
+    )
+      return;
 
     if (file.path === resolve(chaptersRoot, `${introductionChapter.id}.md`)) {
       const heading = tree.children.find(

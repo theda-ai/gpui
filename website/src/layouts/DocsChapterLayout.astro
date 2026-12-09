@@ -1,10 +1,8 @@
 ---
 import type { MarkdownHeading } from "astro";
-import ExternalLinkIcon from "@/components/ExternalLinkIcon.astro";
 import PageOutline from "@/components/docs/PageOutline.astro";
 import Markdown from "@/components/Markdown.astro";
 import MobileMenu from "@/components/MobileMenu.astro";
-import TextLink from "@/components/TextLink.astro";
 import { docsNavigationGroups } from "@/lib/docs-navigation";
 import DocsLayout from "./DocsLayout.astro";
 
@@ -22,12 +20,7 @@ const group = docsNavigationGroups.find(({ links }) =>
 const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
 ---
 
-<DocsLayout
-  title={`${title} — GPUI Docs`}
-  {description}
-  showFooter={!source}
-  {outline}
->
+<DocsLayout title={`${title} — GPUI Docs`} {description} {source} {outline}>
   <main id="main-content" tabindex="-1" class="min-w-0">
     <nav
       aria-label="Breadcrumb"
@@ -59,20 +52,11 @@ const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
       )
     }
     <div class="mx-auto max-w-[46rem] px-5 pt-10 pb-16 sm:px-8 lg:pt-14">
-      <article class="min-w-0" data-pagefind-body={source ? "" : undefined}>
+      <article class="min-w-0" data-pagefind-body>
         <Markdown>
           <slot />
         </Markdown>
       </article>
-      {
-        source && (
-          <footer class="mt-12 border-t pt-5">
-            <TextLink href={source} class="text-sm">
-              View source on GitHub <ExternalLinkIcon />
-            </TextLink>
-          </footer>
-        )
-      }
     </div>
   </main>
 </DocsLayout>

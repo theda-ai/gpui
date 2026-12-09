@@ -21,6 +21,16 @@ const socialImageAlt =
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem("gpui-theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // The default follows the system when storage is unavailable.
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />

@@ -161,10 +161,19 @@ test("builds the keyboard search dialog and a search index for book chapters", a
       .filter((path) => path.endsWith("index.html"))
       .map((path) => readFile(new URL(path, docs), "utf8")),
   );
+  const community = await readFile(
+    new URL("community/index.html", dist),
+    "utf8",
+  );
+  assert.match(community, /<article[^>]+data-pagefind-body/);
+  assert.match(
+    community,
+    /<h2 id="talks-title"><a href="#talks-title" class="heading-permalink">Talks and podcasts<\/a><\/h2>/,
+  );
   assert.equal(
     index.languages.en.page_count,
     rendered.filter((html) => /<article[^>]+data-pagefind-body/.test(html))
-      .length,
+      .length + 1,
   );
 });
 

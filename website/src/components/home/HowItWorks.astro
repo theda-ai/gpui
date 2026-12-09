@@ -11,7 +11,7 @@ const viewRust = `struct Counter {
 }
 
 impl Render for Counter {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>)
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>)
         -> impl IntoElement
     {
         div().child(format!("Count: {}", self.count))
@@ -21,7 +21,7 @@ impl Render for Counter {
 const stateRust = `div()
     .id("counter")
     .child(format!("Count: {}", self.count))
-    .on_click(cx.listener(|this, _, _, cx| {
+    .on_click(cx.listener(|this, _event, _window, cx| {
         this.count += 1;
         cx.notify();
     }))`;
@@ -53,10 +53,11 @@ const layoutCss = `.card {
       id="features-title"
       class="text-3xl leading-tight tracking-tight sm:text-[2rem]"
     >
-      <span class="text-neutral-500 dark:text-neutral-400"
-        >If you're familiar with React & Tailwind, you're at home with GPUI.</span
-      >
-      Instead, it's all Rust on the GPU.
+      <span class="text-neutral-500 dark:text-neutral-400">
+        If you're familiar with React & Tailwind,{" "}
+        <span class="inline-block max-w-full">you're at home with GPUI.</span>
+      </span>{" "}
+      <span class="block">Instead, it's all Rust on the GPU.</span>
     </h2>
   </ContentWidth>
   <ul class="mt-10 space-y-8 sm:mt-12">

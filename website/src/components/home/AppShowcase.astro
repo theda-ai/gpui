@@ -59,7 +59,12 @@ const apps = [
 ];
 ---
 
-<Section aria-labelledby="apps-title" spacing="home" divider class="pb-8">
+<Section
+  aria-labelledby="apps-title"
+  spacing="home"
+  divider
+  class="pb-3 sm:pb-6 lg:pb-11"
+>
   <ContentWidth class="space-y-3">
     <h2
       id="apps-title"
@@ -84,7 +89,7 @@ const apps = [
     class:list={[
       "mt-6 grid snap-x snap-proximity auto-cols-[min(15rem,80%)] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain py-1",
       "sm:mt-8 sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-6 sm:py-0",
-      "lg:grid-cols-4 lg:gap-y-5 lg:[&>li:nth-child(odd)]:translate-y-[0.55rem]",
+      "lg:grid-cols-4 lg:gap-y-8 lg:[&>li:nth-child(odd)]:translate-y-5",
     ]}
   >
     {

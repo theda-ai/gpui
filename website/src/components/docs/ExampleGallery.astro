@@ -37,7 +37,7 @@ for (const heading of headings) {
     </div>
     <p
       role="status"
-      class="mt-2 text-sm text-neutral-600 dark:text-neutral-400"
+      class="mt-2 text-sm text-neutral-600 empty:sr-only dark:text-neutral-400"
     >
     </p>
   </div>
@@ -79,21 +79,21 @@ for (const heading of headings) {
 
       const update = () => {
         const terms = normalize(search.value).trim().split(/\s+/);
-        let matches = 0;
+        let hasMatches = false;
         for (const { heading, list, cards } of groups) {
           const topicMatches = !selectedTopic || selectedTopic === heading.id;
-          let groupMatches = 0;
+          let groupHasMatches = false;
           for (const { element, text } of cards) {
             const visible =
               topicMatches && terms.every((term) => text.includes(term));
             element.hidden = !visible;
-            if (visible) groupMatches++;
+            if (visible) groupHasMatches = true;
           }
-          heading.hidden = list.hidden = groupMatches === 0;
-          matches += groupMatches;
+          heading.hidden = list.hidden = !groupHasMatches;
+          hasMatches ||= groupHasMatches;
         }
-        status.textContent = matches
-          ? `${matches} ${matches === 1 ? "example" : "examples"} shown.`
+        status.textContent = hasMatches
+          ? ""
           : "No examples match. Try a different search or topic.";
       };
 

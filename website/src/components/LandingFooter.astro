@@ -1,7 +1,9 @@
 ---
 import { communityChannels } from "@/lib/community";
+import ExternalLinkIcon from "./ExternalLinkIcon.astro";
 import GpuiLogo from "./GpuiLogo.astro";
 import TextLink from "./TextLink.astro";
+import ThemeSwitcher from "./ThemeSwitcher";
 import ContentWidth from "./home/ContentWidth.astro";
 ---
 
@@ -23,11 +25,22 @@ import ContentWidth from "./home/ContentWidth.astro";
         Apache-2.0
       </p>
     </div>
-    <nav aria-label="Footer" class="flex flex-wrap gap-4 text-xs">
-      <TextLink href="https://github.com/zed-industries/gpui">GitHub</TextLink>
-      <TextLink href={communityChannels.discord.href}>Discord</TextLink>
-      <TextLink href="https://zed.dev">Zed</TextLink>
-      <TextLink href="https://delta.dev">Delta</TextLink>
-    </nav>
+    <div class="flex flex-wrap items-center gap-4">
+      <nav aria-label="Footer" class="flex flex-wrap gap-4 text-xs">
+        {
+          [
+            ["GitHub", "https://github.com/zed-industries/gpui"],
+            ["Discord", communityChannels.discord.href],
+            ["Zed", "https://zed.dev"],
+            ["Delta", "https://delta.dev"],
+          ].map(([label, href]) => (
+            <TextLink {href}>
+              {label} <ExternalLinkIcon />
+            </TextLink>
+          ))
+        }
+      </nav>
+      <ThemeSwitcher client:idle />
+    </div>
   </ContentWidth>
 </footer>
