@@ -58,9 +58,11 @@ classify() {
         crates/scheduler/*) rust=true miri=true; platforms ;;
         crates/*) rust=true; platforms ;;
 
-        # Markdown at the repository root is prose. Markdown inside a crate
-        # can be included in rustdoc, so it is matched as crate source above.
-        */*) all ;;
+        # Agent instructions and skills are not built or tested.
+        .agents/*) ;;
+
+        # Markdown outside the crates is prose. Markdown inside a crate can be
+        # included in rustdoc, so it is matched as crate source above.
         *.md) ;;
 
         *) all ;;
