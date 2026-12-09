@@ -42,6 +42,7 @@ export const chapterGroups = sourceGroups
 export const docsGuides = {
   examples: { href: chapterHref("examples"), label: "Examples" },
   community: { href: "/community/", label: "Community" },
+  apiDocs: { href: "https://docs.rs/gpui", label: "API Docs", external: true },
 };
 
 export const docsNavigationGroups = chapterGroups.map(
@@ -53,7 +54,7 @@ export const docsNavigationGroups = chapterGroups.map(
         label: title,
       })),
       ...(chapters.some(({ id }) => id === introductionChapter.id)
-        ? [docsGuides.community]
+        ? [docsGuides.community, docsGuides.apiDocs]
         : []),
     ],
   }),

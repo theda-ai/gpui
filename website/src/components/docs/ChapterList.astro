@@ -1,5 +1,6 @@
 ---
 import Eyebrow from "@/components/Eyebrow.astro";
+import ExternalLinkIcon from "@/components/ExternalLinkIcon.astro";
 import { docsGuides, docsNavigationGroups } from "@/lib/docs-navigation";
 
 const path = `${Astro.url.pathname.replace(/\/$/, "")}/`;
@@ -15,7 +16,7 @@ const activeHref =
           <Eyebrow class="mb-1.5 px-2 text-xs">{group.title}</Eyebrow>
         )}
         <ul class="space-y-0.5 text-sm">
-          {group.links.map(({ href, label }) => (
+          {group.links.map(({ href, label, external }) => (
             <li>
               <a
                 href={href}
@@ -34,7 +35,7 @@ const activeHref =
                   "dark:aria-[current]:border-neutral-600 dark:aria-[current]:bg-neutral-800 dark:aria-[current]:text-neutral-100",
                 ]}
               >
-                {label}
+                {label} {external && <ExternalLinkIcon />}
               </a>
             </li>
           ))}

@@ -23,8 +23,13 @@ Follow the
 then preview your changes from the repository root:
 
 ```sh
-mdbook serve docs --open
+cd website
+pnpm install --frozen-lockfile
+pnpm dev
 ```
+
+Open `/docs/` at the URL Astro prints. If you edit a Rust example, restart the
+dev server to refresh the excerpts.
 
 Check the chapter and follow its links in the preview. From the repository root,
 check the Markdown formatting:
