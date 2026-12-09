@@ -29,5 +29,7 @@ to check for duplicate versions.
 Check the
 [GPUI repository's releases](https://github.com/zed-industries/gpui/releases)
 for release notes and [crates.io](https://crates.io/crates/gpui/versions) for
-published versions.
+published versions. To see what the next release will contain, read the
+**Unreleased** section of
+[`RELEASE_NOTES.md`](https://github.com/zed-industries/gpui/blob/main/RELEASE_NOTES.md).
 After updating your lockfile, build and run your app on each platform you ship.

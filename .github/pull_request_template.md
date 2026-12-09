@@ -15,3 +15,4 @@ List automated tests run and any testing gaps.
 
 - [ ] I've reviewed my diff for quality, security, reliability, and performance.
 - [ ] Tests cover the new or changed behavior.
+- [ ] `RELEASE_NOTES.md` has an entry for changes applications could notice, or none is needed.

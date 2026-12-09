@@ -68,6 +68,10 @@ Below, `<upstream>` and `<push-remote>` stand for the names you found.
 4. Stop if the change is empty or already on `<upstream>/main`.
 5. A PR should be about one thing (`CONTRIBUTING.md`). Stop if the change
    mixes unrelated features or refactoring, and suggest how to split it.
+6. If applications using GPUI could notice the change (see the top of
+   `RELEASE_NOTES.md`), make sure it adds an entry under **Unreleased**. Write
+   one from the diff if it's missing and commit it with the change. Once the PR
+   is open, link it from the entry and push that too.
 
 ## 4. Branch and rebase
 

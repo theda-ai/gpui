@@ -51,6 +51,7 @@ When preparing your PR:
 
 - **Review your own work**, including any AI-assisted code. Follow the [pull request template](./.github/pull_request_template.md) for testing details and the self-review checklist.
 - **For visual changes, attach screenshots or a video.** For non-visual improvements and changes, include benchmarks or other artifacts produced when testing.
+- **Add a release notes entry** to [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) for any change an application using GPUI could notice: public API changes, behavior changes, observable bug fixes, and platform support. CI, tests, examples, internal refactoring, and docs don't need one.
 - **Keep each PR about one thing**, leaving unrelated features and refactoring for another PR.
 - **Sign the [Contributor License Agreement](https://zed.dev/cla)** so that your contribution can be merged.
 
