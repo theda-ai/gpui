@@ -19,6 +19,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests only run the jobs their changed paths can affect. Pushes and
+  # the merge queue run everything.
+  changes:
+    runs-on: namespace-profile-2x4-ubuntu-2404
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.classify.outputs.rust }}
+      miri: ${{ steps.classify.outputs.miri }}
+      deps: ${{ steps.classify.outputs.deps }}
+      scripts: ${{ steps.classify.outputs.scripts }}
+      platform: ${{ steps.classify.outputs.platform }}
+      linux: ${{ steps.classify.outputs.linux }}
+      windows: ${{ steps.classify.outputs.windows }}
+      metal: ${{ steps.classify.outputs.metal }}
+      web: ${{ steps.classify.outputs.web }}
+      ios: ${{ steps.classify.outputs.ios }}
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge into the base branch, so the
+          # first parent is the base and the diff is the pull request's changes.
+          fetch-depth: 2
+      - name: Classify changed paths
+        id: classify
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            git diff --name-only --no-renames -z HEAD^1 HEAD | .github/scripts/ci-changes.sh
+          else
+            .github/scripts/ci-changes.sh --all
+          fi | tee -a "$GITHUB_OUTPUT"
+
   style:
     runs-on: namespace-profile-4x8-ubuntu-2204
     timeout-minutes: 30
@@ -33,6 +70,8 @@ jobs:
         with: { config: ./.config/typos.toml }
 
   native:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     uses: ./.github/workflows/native.yml
     secrets:
       R2_ACCOUNT_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
@@ -40,13 +79,23 @@ jobs:
       R2_SECRET_ACCESS_KEY: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_SECRET_ACCESS_KEY || '' }}
 
   platform:
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
     uses: ./.github/workflows/platform.yml
+    with:
+      linux: ${{ needs.changes.outputs.linux == 'true' }}
+      windows: ${{ needs.changes.outputs.windows == 'true' }}
+      metal: ${{ needs.changes.outputs.metal == 'true' }}
+      web: ${{ needs.changes.outputs.web == 'true' }}
+      ios: ${{ needs.changes.outputs.ios == 'true' }}
     secrets:
       R2_ACCOUNT_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
       R2_ACCESS_KEY_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCESS_KEY_ID || '' }}
       R2_SECRET_ACCESS_KEY: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_SECRET_ACCESS_KEY || '' }}
 
   miri_scheduler:
+    needs: changes
+    if: needs.changes.outputs.miri == 'true'
     runs-on: namespace-profile-4x8-ubuntu-2204
     timeout-minutes: 60
     steps:
@@ -61,6 +110,8 @@ jobs:
       - run: cargo +nightly-2026-09-09 miri test --locked -p scheduler
 
   dependencies_and_licenses:
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
     runs-on: namespace-profile-2x4-ubuntu-2404
     timeout-minutes: 60
     steps:
@@ -79,6 +130,8 @@ jobs:
         with: { license-check: false }
 
   api_docs:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
     steps:
@@ -101,6 +154,8 @@ jobs:
           sccache --show-stats
 
   check_scripts:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
     runs-on: namespace-profile-8x16-ubuntu-2204
     timeout-minutes: 30
     steps:
@@ -131,10 +186,26 @@ jobs:
 
   tests_pass:
     if: always()
-    needs: [style, native, platform, miri_scheduler, dependencies_and_licenses, api_docs, check_scripts]
+    needs: [changes, style, native, platform, miri_scheduler, dependencies_and_licenses, api_docs, check_scripts]
     runs-on: namespace-profile-2x4-ubuntu-2404
     timeout-minutes: 5
     steps:
-      - name: Require every prerequisite to pass on this SHA
+      # A job may only be skipped when `changes` did not ask for it. Anything
+      # else that is skipped was held back by a failed or cancelled dependency.
+      - name: Require every requested job to pass on this SHA
         env: { RESULTS: '${{ toJSON(needs) }}' }
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+        run: |
+          jq 'map_values(.result)' <<< "$RESULTS"
+          jq -e '
+            .changes.outputs as $wanted
+            | def ran(job; flag):
+                .[job].result == (if $wanted[flag] == "true" then "success" else "skipped" end);
+            .changes.result == "success"
+            and .style.result == "success"
+            and ran("native"; "rust")
+            and ran("api_docs"; "rust")
+            and ran("platform"; "platform")
+            and ran("miri_scheduler"; "miri")
+            and ran("dependencies_and_licenses"; "deps")
+            and ran("check_scripts"; "scripts")
+          ' <<< "$RESULTS" > /dev/null

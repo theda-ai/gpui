@@ -2,6 +2,13 @@ name: GPUI platform qualification
 
 on:
   workflow_call:
+    # The caller selects the platforms a change can affect.
+    inputs:
+      linux: { type: boolean, required: true }
+      windows: { type: boolean, required: true }
+      metal: { type: boolean, required: true }
+      web: { type: boolean, required: true }
+      ios: { type: boolean, required: true }
     secrets:
       R2_ACCOUNT_ID:
         required: false
@@ -19,6 +26,7 @@ env:
 
 jobs:
   linux:
+    if: inputs.linux
     name: Linux ${{ matrix.backend }} window
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 45
@@ -57,6 +65,7 @@ jobs:
         run: bash .github/scripts/linux-window-smoke.sh "$BACKEND"
 
   windows:
+    if: inputs.windows
     name: Windows window
     runs-on: namespace-profile-16x32-windows-2022-gpui
     timeout-minutes: 45
@@ -94,6 +103,7 @@ jobs:
           }
 
   metal:
+    if: inputs.metal
     name: Headless Metal atlas uploads
     runs-on: namespace-profile-mac-large
     timeout-minutes: 45
@@ -123,6 +133,7 @@ jobs:
         run: cargo bench --locked -p gpui_platform --features bench-support --bench atlas_upload -- --test
 
   wasm:
+    if: inputs.web
     name: Stable Wasm and threaded Chromium
     runs-on: namespace-profile-8x16-ubuntu-2204
     timeout-minutes: 50
@@ -184,6 +195,7 @@ jobs:
             crates/gpui_web/examples/hello_web/target/canvas-fallback-test/*/input.png
 
   ios-simulator:
+    if: inputs.ios
     name: iOS simulator app and native text input
     runs-on: namespace-profile-mac-large-xcode26
     timeout-minutes: 45
