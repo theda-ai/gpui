@@ -120,7 +120,7 @@ Prefer env vars over editing the test when narrowing a reproduction.
    cx.background_executor().timer(duration).await;
    ```
 
-   Avoid `smol::Timer::after(...)` in GPUI tests that rely on `run_until_parked()`, because GPUI's scheduler may not track it.
+   Avoid real-time timers (`async_io::Timer`, `std::thread::sleep`, or any timer driven by the wall clock instead of GPUI's scheduler) in GPUI tests that rely on `run_until_parked()`, because the scheduler can neither see nor advance them.
 
 7. Minimize the reproduction.
    - Keep the failing `SEED` fixed.

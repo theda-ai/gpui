@@ -63,7 +63,7 @@ and `docs/`. For what we merge, read [CONTRIBUTING.md](CONTRIBUTING.md).
   make the fix and confirm the test passes. Drive the real event sequence rather
   than calling the fixed function directly.
 - In GPUI tests that drive `run_until_parked()`, use
-  `cx.background_executor().timer(duration)` rather than `smol::Timer::after`.
+  `cx.background_executor().timer(duration)` rather than `async_io::Timer::after` or `smol::Timer::after`.
   The test dispatcher needs to see the timer to advance the task.
 - Use `cx.is_test()` for behavior that must differ under tests, not
   `cfg(feature = "test-support")`: applications may compile `test-support` into
