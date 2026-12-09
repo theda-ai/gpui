@@ -25,7 +25,10 @@ jobs:
     runs-on: namespace-profile-2x4-ubuntu-2404
     timeout-minutes: 5
     outputs:
-      rust: ${{ steps.classify.outputs.rust }}
+      native: ${{ steps.classify.outputs.native }}
+      native_linux: ${{ steps.classify.outputs.native_linux }}
+      native_macos: ${{ steps.classify.outputs.native_macos }}
+      native_windows: ${{ steps.classify.outputs.native_windows }}
       miri: ${{ steps.classify.outputs.miri }}
       deps: ${{ steps.classify.outputs.deps }}
       scripts: ${{ steps.classify.outputs.scripts }}
@@ -71,8 +74,12 @@ jobs:
 
   native:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.native == 'true'
     uses: ./.github/workflows/native.yml
+    with:
+      linux: ${{ needs.changes.outputs.native_linux == 'true' }}
+      macos: ${{ needs.changes.outputs.native_macos == 'true' }}
+      windows: ${{ needs.changes.outputs.native_windows == 'true' }}
     secrets:
       R2_ACCOUNT_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
       R2_ACCESS_KEY_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCESS_KEY_ID || '' }}
@@ -131,7 +138,7 @@ jobs:
 
   api_docs:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.native_linux == 'true'
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
     steps:
@@ -202,8 +209,8 @@ jobs:
                 .[job].result == (if $wanted[flag] == "true" then "success" else "skipped" end);
             .changes.result == "success"
             and .style.result == "success"
-            and ran("native"; "rust")
-            and ran("api_docs"; "rust")
+            and ran("native"; "native")
+            and ran("api_docs"; "native_linux")
             and ran("platform"; "platform")
             and ran("miri_scheduler"; "miri")
             and ran("dependencies_and_licenses"; "deps")

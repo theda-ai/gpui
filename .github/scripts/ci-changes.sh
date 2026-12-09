@@ -8,7 +8,9 @@
 # directories are checked in full until they are classified here.
 set -euo pipefail
 
-rust=false      # native tests, Clippy, doctests, examples and API docs
+native_linux=false     # tests, Clippy, doctests, examples and API docs on Linux
+native_macos=false     # tests and Clippy on macOS
+native_windows=false   # tests and Clippy on Windows
 miri=false      # Miri on the scheduler
 deps=false      # cargo-shear, license checks and dependency review
 scripts=false   # script and workflow linters (ShellCheck, actionlint, zizmor)
@@ -19,8 +21,13 @@ web=false
 ios=false
 
 all() {
-    rust=true miri=true deps=true scripts=true
+    miri=true deps=true scripts=true
+    natives
     platforms
+}
+
+natives() {
+    native_linux=true native_macos=true native_windows=true
 }
 
 platforms() {
@@ -45,18 +52,26 @@ classify() {
         .github/workflows/check_docs.yml | .github/workflows/deploy_docs.yml) ;;
         .github/actions/build-docs/*) ;;
 
-        # Backend crates only reach the platforms that compile them.
-        crates/gpui_linux/*) rust=true linux=true ;;
-        crates/gpui_wgpu/*) rust=true linux=true web=true ;;
-        crates/gpui_web/*) rust=true web=true ;;
-        crates/gpui_windows/* | crates/gpui_d3d11/*) rust=true windows=true ;;
-        crates/gpui_macos/*) rust=true metal=true ;;
-        crates/gpui_apple/*) rust=true metal=true ios=true ;;
-        crates/gpui_ios/*) rust=true ios=true ;;
+        crates/scheduler/*) miri=true; natives; platforms ;;
+
+        # Manifests and build scripts are resolved and compiled on every
+        # host, even for a crate whose source is gated to one platform.
+        crates/*/Cargo.toml | crates/*/build.rs) natives; platforms ;;
+
+        # These backends are gated at the crate root, so their source only
+        # reaches the hosts and smokes that compile it.
+        crates/gpui_linux/*) native_linux=true linux=true ;;
+        crates/gpui_windows/* | crates/gpui_d3d11/*) native_windows=true windows=true ;;
+        crates/gpui_macos/*) native_macos=true metal=true ;;
+        crates/gpui_apple/*) native_macos=true metal=true ios=true ;;
+        crates/gpui_ios/*) ios=true ;;
+
+        # These backends also compile on the native hosts.
+        crates/gpui_wgpu/*) natives; linux=true web=true ;;
+        crates/gpui_web/*) natives; web=true ;;
 
         # Every other crate is shared by all platforms.
-        crates/scheduler/*) rust=true miri=true; platforms ;;
-        crates/*) rust=true; platforms ;;
+        crates/*) natives; platforms ;;
 
         # Agent instructions and skills are not built or tested.
         .agents/*) ;;
@@ -77,11 +92,16 @@ else
     done
 fi
 
+native=false
+if [[ "$native_linux$native_macos$native_windows" == *true* ]]; then
+    native=true
+fi
+
 platform=false
 if [[ "$linux$windows$metal$web$ios" == *true* ]]; then
     platform=true
 fi
 
-for job in rust miri deps scripts platform linux windows metal web ios; do
+for job in native native_linux native_macos native_windows miri deps scripts platform linux windows metal web ios; do
     echo "$job=${!job}"
 done

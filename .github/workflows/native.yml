@@ -2,6 +2,11 @@ name: Native checks
 
 on:
   workflow_call:
+    # The caller selects the hosts a change can affect.
+    inputs:
+      linux: { type: boolean, required: true }
+      macos: { type: boolean, required: true }
+      windows: { type: boolean, required: true }
     secrets:
       R2_ACCOUNT_ID:
         required: false
@@ -20,6 +25,7 @@ env:
 
 jobs:
   tests:
+    if: inputs.linux
     name: Tests (Linux)
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
@@ -61,26 +67,27 @@ jobs:
         run: sccache --show-stats
         continue-on-error: true
 
-  desktop_tests:
-    name: Tests (${{ matrix.platform }})
-    runs-on: ${{ matrix.runner }}
+  macos_tests:
+    if: inputs.macos
+    name: Tests (macOS)
+    runs-on: namespace-profile-mac-large
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macOS
-            runner: namespace-profile-mac-large
-          - platform: Windows
-            runner: namespace-profile-16x32-windows-2022-gpui
-    steps:
+    steps: &desktop_test_steps
       - *checkout
       - *setup
       - *install_nextest
       - *workspace_tests
       - *cache_stats
 
+  windows_tests:
+    if: inputs.windows
+    name: Tests (Windows)
+    runs-on: namespace-profile-16x32-windows-2022-gpui
+    timeout-minutes: 60
+    steps: *desktop_test_steps
+
   linux_clippy:
+    if: inputs.linux
     name: Clippy (Linux)
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
@@ -92,7 +99,8 @@ jobs:
       - run: cargo clippy --locked --workspace --release --all-targets --all-features -- --deny warnings
       - *cache_stats
 
-  clippy:
+  macos_clippy:
+    if: inputs.macos
     name: Clippy (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -106,8 +114,6 @@ jobs:
           - platform: macOS Intel
             runner: namespace-profile-mac-small;overrides.cache-tag=gpui-clippy-macos-intel
             target: x86_64-apple-darwin
-          - platform: Windows
-            runner: namespace-profile-16x32-windows-2022-gpui
     steps:
       - *checkout
       - *setup
@@ -118,7 +124,19 @@ jobs:
         run: cargo clippy --locked --workspace --release --all-targets --all-features ${{ matrix.target && format('--target {0}', matrix.target) || '' }} -- --deny warnings
       - *cache_stats
 
+  windows_clippy:
+    if: inputs.windows
+    name: Clippy (Windows)
+    runs-on: namespace-profile-16x32-windows-2022-gpui
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *setup
+      - run: cargo clippy --locked --workspace --release --all-targets --all-features -- --deny warnings
+      - *cache_stats
+
   doctests:
+    if: inputs.linux
     name: Doctests
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
@@ -132,6 +150,7 @@ jobs:
       - *cache_stats
 
   examples:
+    if: inputs.linux
     name: Examples
     # Jobs on one runner profile share a cache volume, and the job that
     # finishes last replaces it. A cache tag gives this build its own volume.
@@ -147,6 +166,7 @@ jobs:
       - *cache_stats
 
   linux_features:
+    if: inputs.linux
     name: Linux features (${{ matrix.backend }})
     runs-on: namespace-profile-8x16-ubuntu-2204;overrides.cache-tag=gpui-features-${{ matrix.backend }}
     timeout-minutes: 60
