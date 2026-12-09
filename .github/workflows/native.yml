@@ -1,0 +1,160 @@
+name: Native checks
+
+on:
+  workflow_call:
+    secrets:
+      R2_ACCOUNT_ID:
+        required: false
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUST_BACKTRACE: '1'
+
+jobs:
+  tests:
+    name: Tests (Linux)
+    runs-on: namespace-profile-16x32-ubuntu-2204
+    timeout-minutes: 60
+    steps:
+      - &harden_linux
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - &checkout
+        name: Check out repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - &setup
+        name: Set up CI
+        uses: ./.github/actions/ci-setup
+        with:
+          r2-account-id: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && github.repository == 'zed-industries/gpui' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
+          r2-access-key-id: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && github.repository == 'zed-industries/gpui' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCESS_KEY_ID || '' }}
+          r2-secret-access-key: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && github.repository == 'zed-industries/gpui' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_SECRET_ACCESS_KEY || '' }}
+          bucket: ${{ vars.ENABLE_R2_SCCACHE == 'true' && vars.SCCACHE_BUCKET || '' }}
+      - &linux_deps
+        name: Install Linux dependencies
+        uses: ./.github/actions/linux-deps
+      - &install_nextest
+        name: Install nextest
+        uses: taiki-e/install-action@a6b2e2dcd845ddd7f509ce4f3ed3d922b80cc5d9
+        with:
+          tool: nextest
+      - &workspace_tests
+        name: Run workspace tests
+        run: cargo nextest run --locked --workspace --no-fail-fast --no-tests=warn
+      - &cache_stats
+        name: Show sccache statistics
+        if: always() && env.RUSTC_WRAPPER != ''
+        run: sccache --show-stats
+        continue-on-error: true
+
+  desktop_tests:
+    name: Tests (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS
+            runner: namespace-profile-mac-large
+          - platform: Windows
+            runner: namespace-profile-16x32-windows-2022-gpui
+    steps:
+      - *checkout
+      - *setup
+      - *install_nextest
+      - *workspace_tests
+      - *cache_stats
+
+  linux_clippy:
+    name: Clippy (Linux)
+    runs-on: namespace-profile-16x32-ubuntu-2204
+    timeout-minutes: 60
+    steps:
+      - *harden_linux
+      - *checkout
+      - *setup
+      - *linux_deps
+      - run: cargo clippy --locked --workspace --release --all-targets --all-features -- --deny warnings
+      - *cache_stats
+
+  clippy:
+    name: Clippy (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS
+            runner: namespace-profile-mac-small
+          - platform: macOS Intel
+            runner: namespace-profile-mac-small
+            target: x86_64-apple-darwin
+          - platform: Windows
+            runner: namespace-profile-16x32-windows-2022-gpui
+    steps:
+      - *checkout
+      - *setup
+      - name: Install the Intel macOS target
+        if: matrix.target != ''
+        run: rustup target add ${{ matrix.target }}
+      - name: Run Clippy on all targets and features
+        run: cargo clippy --locked --workspace --release --all-targets --all-features ${{ matrix.target && format('--target {0}', matrix.target) || '' }} -- --deny warnings
+      - *cache_stats
+
+  doctests:
+    name: Doctests
+    runs-on: namespace-profile-16x32-ubuntu-2204
+    timeout-minutes: 60
+    steps:
+      - *harden_linux
+      - *checkout
+      - *setup
+      - *linux_deps
+      - name: Run workspace doctests
+        run: cargo test --locked --workspace --doc --no-fail-fast
+      - *cache_stats
+
+  examples:
+    name: Examples
+    runs-on: namespace-profile-8x16-ubuntu-2204
+    timeout-minutes: 60
+    steps:
+      - *harden_linux
+      - *checkout
+      - *setup
+      - *linux_deps
+      - name: Build workspace examples
+        run: cargo build --locked --workspace --examples
+      - *cache_stats
+
+  linux_features:
+    name: Linux features (${{ matrix.backend }})
+    runs-on: namespace-profile-8x16-ubuntu-2204
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [x11, wayland]
+    steps:
+      - *harden_linux
+      - *checkout
+      - *setup
+      - *linux_deps
+      # Checking the whole workspace would unify the two backends via defaults.
+      - name: Check the backend in isolation
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: cargo check --locked -p gpui_platform --no-default-features --features "$BACKEND"
+      - *cache_stats

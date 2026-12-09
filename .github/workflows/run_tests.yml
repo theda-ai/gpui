@@ -1,0 +1,140 @@
+name: run_tests
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main, import/gpui, 'v[0-9]+.[0-9]+.x']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: '1'
+  CARGO_INCREMENTAL: '0'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  style:
+    runs-on: namespace-profile-4x8-ubuntu-2204
+    timeout-minutes: 30
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - run: cargo fmt --all -- --check
+      - run: ./script/check-todos
+      - uses: crate-ci/typos@2d0ce569feab1f8752f1dde43cc2f2aa53236e06
+        with: { config: ./.config/typos.toml }
+
+  native:
+    uses: ./.github/workflows/native.yml
+    secrets:
+      R2_ACCOUNT_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
+      R2_ACCESS_KEY_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCESS_KEY_ID || '' }}
+      R2_SECRET_ACCESS_KEY: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_SECRET_ACCESS_KEY || '' }}
+
+  platform:
+    uses: ./.github/workflows/platform.yml
+    secrets:
+      R2_ACCOUNT_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
+      R2_ACCESS_KEY_ID: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCESS_KEY_ID || '' }}
+      R2_SECRET_ACCESS_KEY: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_SECRET_ACCESS_KEY || '' }}
+
+  miri_scheduler:
+    runs-on: namespace-profile-4x8-ubuntu-2204
+    timeout-minutes: 60
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: namespacelabs/nscloud-cache-action@a90bb5d4b27522ce881c6e98eebd7d7e6d1653f9
+        with: { cache: rust, path: '~/.rustup' }
+      - run: rustup toolchain install nightly-2026-09-09 --profile minimal --component miri --component rust-src
+      - run: cargo +nightly-2026-09-09 miri clean
+      - run: cargo +nightly-2026-09-09 miri test --locked -p scheduler
+
+  dependencies_and_licenses:
+    runs-on: namespace-profile-2x4-ubuntu-2404
+    timeout-minutes: 60
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: taiki-e/install-action@a6b2e2dcd845ddd7f509ce4f3ed3d922b80cc5d9
+        with: { tool: 'cargo-shear@1.14.1,cargo-about@0.8.2' }
+      - run: cargo shear --locked --deny-warnings --check-test-targets
+      - run: cargo update --locked --workspace
+      - run: ./script/check-licenses
+      - run: cargo about generate --fail -c script/licenses/licenses.toml script/licenses/template.csv.hbs > "$RUNNER_TEMP/dependency-licenses.csv"
+      - if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@67d4f4bd7a9b17a0db54d2a7519187c65e339de8
+        with: { license-check: false }
+
+  api_docs:
+    runs-on: namespace-profile-16x32-ubuntu-2204
+    timeout-minutes: 60
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/linux-deps
+      - uses: ./.github/actions/ci-setup
+        with:
+          r2-account-id: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCOUNT_ID || '' }}
+          r2-access-key-id: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_ACCESS_KEY_ID || '' }}
+          r2-secret-access-key: ${{ vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/import/gpui') && secrets.R2_SECRET_ACCESS_KEY || '' }}
+          bucket: ${{ vars.ENABLE_R2_SCCACHE == 'true' && vars.SCCACHE_BUCKET || '' }}
+      - run: cargo doc --locked --workspace --no-deps
+      - name: Confirm trusted candidate uses the approved R2 cache
+        if: vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/import/gpui'
+        run: |
+          : "${RUSTC_WRAPPER:?Provision the R2 Actions secrets and SCCACHE_BUCKET variable before promotion}"
+          sccache --show-stats
+
+  check_scripts:
+    runs-on: namespace-profile-8x16-ubuntu-2204
+    timeout-minutes: 30
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with: { egress-policy: audit }
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: taiki-e/install-action@a6b2e2dcd845ddd7f509ce4f3ed3d922b80cc5d9
+        with: { tool: shellcheck }
+      - name: Install actionlint
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=actionlint_1.7.11_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rhysd/actionlint/releases/download/v1.7.11/$archive" -o "$archive"
+          echo "900919a84f2229bac68ca9cd4103ea297abc35e9689ebb842c6e34a3d1b01b0a  $archive" | sha256sum --check
+          mkdir -p actionlint-bin
+          tar -xzf "$archive" -C actionlint-bin actionlint
+          echo "$RUNNER_TEMP/actionlint-bin" >> "$GITHUB_PATH"
+      - run: |
+          git grep -Ilz -E '^#!(/bin/|/usr/bin/env )(sh|bash|dash)' -- script .github crates |
+            xargs -0 -r shellcheck -x -S error
+          actionlint -color
+      - uses: zizmorcore/zizmor-action@6599ee8b7a49aef6a770f63d261d214911a7ce02
+        with:
+          advanced-security: false
+          min-severity: high
+
+  tests_pass:
+    if: always()
+    needs: [style, native, platform, miri_scheduler, dependencies_and_licenses, api_docs, check_scripts]
+    runs-on: namespace-profile-2x4-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - name: Require every prerequisite to pass on this SHA
+        env: { RESULTS: '${{ toJSON(needs) }}' }
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"

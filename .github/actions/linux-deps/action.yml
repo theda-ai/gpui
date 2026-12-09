@@ -1,0 +1,20 @@
+name: Install GPUI Linux dependencies
+description: Install the native development libraries needed to build GPUI on Ubuntu
+
+runs:
+  using: composite
+  steps:
+    - name: Install system packages
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential \
+          libfontconfig-dev \
+          libwayland-dev \
+          libx11-xcb-dev \
+          libxcb-randr0-dev \
+          libxcb-xfixes0-dev \
+          libxkbcommon-dev \
+          libxkbcommon-x11-dev \
+          pkg-config
