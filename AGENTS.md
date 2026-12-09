@@ -72,6 +72,13 @@ and `docs/`. For what we merge, read [CONTRIBUTING.md](CONTRIBUTING.md).
 - Never assert wall-clock durations in tests. Use the test scheduler's clock.
 - Keep performance benchmarks on `bench-support`, not `test-support`. The
   deterministic test scheduler is not representative of the platform executor.
+- The `gpui-test` and `gpui-bench` skills serve both work in this repository
+  and applications built on GPUI, so keep details that only apply here out of
+  them. Benchmark specifics for this repository go in
+  `gpui-bench-contributing`, which agents load alongside `gpui-bench` here.
+- `SCHEDULER_NONINTERACTIVE=1` suppresses the seed progress output of
+  `gpui_scheduler::TestScheduler::many` in the `gpui_scheduler` crate's own
+  tests. It does not affect `#[gpui::test]`.
 - The browser gallery in `crates/gpui_platform_web/examples/hello_web` has its own Cargo
   workspace and toolchain. Test it from that directory; root workspace tests
   do not build or run the gallery.

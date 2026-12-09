@@ -1,8 +1,9 @@
 ---
 name: gpui-bench
 description: >-
-  Design, write, review, run, and interpret production-shaped GPUI Criterion
-  benchmarks, including gpui::bench, BenchAppContext, renderer and task
+  Design, write, review, run, and interpret production-shaped Criterion
+  benchmarks of GPUI code, in an application or library built on GPUI or in
+  GPUI itself, including gpui::bench, BenchAppContext, renderer and task
   benchmarks, headless GPU frame data, responsiveness and hang regressions,
   feature isolation from test-support, and before/after performance evidence.
 ---
@@ -12,6 +13,23 @@ description: >-
 Use this skill when a user asks to benchmark GPUI code, reproduce a UI hang or frame drop, evaluate a performance fix, use `#[gpui::bench]`, interpret `BenchReport`, or review whether a GPUI benchmark represents production.
 
 The primary goal is UI responsiveness. Throughput matters, but a UI that finishes work quickly while blocking input and frames is still regressed.
+
+When working inside the GPUI repository itself, also load the `gpui-bench-contributing` skill for GPUI's own feature seams, workspace crates, and comparison script.
+
+## Setup
+
+A crate with GPUI benchmarks needs `gpui_platform` with `bench-support`, which also turns on `gpui/bench-support` and supplies the headless renderer and text system that `#[gpui::bench]` calls into. Declare each benchmark target with the Criterion harness:
+
+```toml
+[dev-dependencies]
+gpui_platform = { version = "...", features = ["bench-support"] }
+
+[[bench]]
+name = "<target>"
+harness = false
+```
+
+Use the same GPUI source and version as the regular `gpui` dependency. `#[gpui::bench]`, `gpui::bench_group!`, and `gpui::bench_main!` reach Criterion through gpui, so the crate needs no `criterion` dependency of its own for them. Run with `cargo bench --bench <target>`.
 
 ## Start with the performance question
 
@@ -31,10 +49,10 @@ Ask only for inputs that cannot be derived from the repository, issue, trace, or
 
 - A benchmark must not enable any crate's `test-support` feature, directly or transitively.
 - Use production constructors, storage, executors, rendering, synchronization, and data sizes whenever practical.
-- Do not use `TestAppContext`, deterministic test executors, reduced test-only CRDT settings, fake clocks, fake filesystems, or fake services merely because setup is easier.
+- Do not use `TestAppContext`, deterministic test executors, reduced test-only settings, fake clocks, fake filesystems, or fake services merely because setup is easier.
 - A narrow benchmark seam may simulate an external boundary such as a PTY, server, or filesystem event, but everything after that boundary should follow the production path.
 - A performance fix should normally include or extend a benchmark that reproduces its problem. If it does not, explain why before implementing the fix.
-- Every benchmark or profile invocation run by an agent must have a hard timeout of at most five minutes. Use `timeout_ms <= 300000` with the terminal tool.
+- Every benchmark or profile command run by an agent must have a hard timeout of at most five minutes.
 - Run smoke and quick modes before measured runs. Never start an unbounded profile or Criterion run.
 - Do not run measured benchmarks concurrently. Parallel benchmark processes contaminate each other's results.
 - Preserve correctness assertions in benchmark fixtures. Faster output that loses work is not an improvement.
@@ -42,7 +60,7 @@ Ask only for inputs that cannot be derived from the repository, issue, trace, or
 
 ## Verify feature isolation first
 
-Use GPUI's canonical `bench-support` feature. The published `bench` feature is a temporary compatibility alias; new code should not use it. Neither feature may enable `test-support`.
+Enable GPUI's benchmark APIs with its `bench-support` feature. The older `bench` feature is a temporary compatibility alias; new code should not use it. Neither feature enables `test-support`, but your own dependencies or dev-dependencies can.
 
 Inspect the complete feature graph for the actual benchmark package:
 
@@ -63,25 +81,23 @@ cargo tree -p <benchmark-package> -e features -i <crate-under-benchmark>
 
 Cargo unifies features across every target in one package. If an unrelated benchmark needs `test-support`, move the production benchmark to a separate package when necessary; selecting one `--bench` target does not undo package-wide feature unification.
 
-Add a repository script or CI check for important isolation rules. Do not rely only on a one-time manual `cargo tree` inspection.
+Add a script or CI check for important isolation rules. Do not rely only on a one-time manual `cargo tree` inspection.
 
-## Benchmark-only APIs
+## Benchmark-only APIs in your crates
 
-Use these feature names:
+Keep two kinds of support code apart in the crates you benchmark:
 
-- `bench-support`: benchmark infrastructure and narrow, production-faithful constructors or external-boundary seams.
-- `test-support`: test doubles, mutation hooks, failure injection, and test harnesses. It is forbidden in benchmark graphs.
-
-The `#[gpui::bench]` attribute keeps its existing name. The Cargo feature describes support consumed by benchmark targets, not the benchmark declaration itself.
+- benchmark support: narrow, production-faithful constructors or external-boundary seams, behind a feature that benchmarks enable (GPUI names its own `bench-support`);
+- test support: test doubles, mutation hooks, failure injection, and test harnesses. It is forbidden in benchmark graphs.
 
 When a useful function is currently test-gated:
 
 1. Determine whether its behavior is production-safe or whether it is a fake.
 2. Extract shared production logic into a private primitive when possible.
-3. Expose the smallest wrapper under `#[cfg(any(test, feature = "bench-support"))]`.
+3. Expose the smallest wrapper under the benchmark feature, e.g. `#[cfg(any(test, feature = "bench-support"))]`.
 4. Keep mutations, failure injection, and fake global state test-only unless the benchmark specifically models that production boundary.
 5. Add a parity test when the benchmark wrapper must match an existing test helper.
-6. Verify that enabling `bench-support` alone brings in no `test-support` feature.
+6. Verify that enabling the benchmark feature alone brings in no `test-support` feature.
 
 Prefer a seam that supplies bytes or events to a production pipeline over widening an entire fake test harness.
 
@@ -104,7 +120,7 @@ production trigger
 
 Keep each relevant boundary in the benchmark. For a queue or stream, drive enough work to exceed capacity and let a concurrent producer refill it while the consumer drains. A burst that fits entirely in the queue cannot reproduce sustained backpressure.
 
-Use realistic expensive shapes, not only easy append-only inputs. For rendering, include representative text lengths, styles, images, tools, comments, viewport sizes, and invalidation patterns. Change one workload dimension at a time so scaling remains interpretable.
+Use realistic expensive shapes, not only easy append-only inputs. For rendering, include representative text lengths, styles, images, element counts, viewport sizes, and invalidation patterns. Change one workload dimension at a time so scaling remains interpretable.
 
 Separate each iteration into:
 
@@ -130,7 +146,7 @@ The attribute supports options such as:
 )]
 ```
 
-Inspect the current macro before depending on an option because the API is evolving.
+Check the macro (`crates/gpui_macros/src/bench.rs` in the GPUI source you depend on) before relying on an option, because the API is evolving.
 
 For randomized workloads, take a `StdRng` parameter (by value) and draw the workload from it instead of hand-rolling seeds. The macro then runs one Criterion benchmark per seed, named `<input>/seed-<n>`, with `seed = N`, `seeds(...)`, `iterations = N`, `SEED`, and `ITERATIONS` meaning exactly what they do for `#[gpui::test]`, so `SEED=3` reproduces the same workload in a test and a benchmark. The RNG is rebuilt for every Criterion routine call, so warm-up and every sample see the same workload.
 
@@ -166,7 +182,7 @@ Default secondaries, each skipped with a one-time note when unavailable:
 - **branch misses** and **cache misses** (last-level), for diagnosing an IPC drop. Linux only.
 - **foreground context switches**: voluntary switches on the benchmark thread per iteration, i.e. how many times a frame blocked on a lock, channel, or fence. This is the metric that catches the waits instructions cannot see. Linux only.
 - **page faults**: minor faults per iteration, a privilege-free proxy for fresh memory touched.
-- **allocations**, **foreground allocations**, and **allocated bytes**: heap allocations (reallocations count as one each) across every thread and on the benchmark thread alone, and the bytes requested across every thread, per iteration. Background workers allocate on their own schedule, so the foreground count excludes that noise. It can still vary between samples when the workload does, e.g. frames coalescing or caches growing in early samples, so a CI gate needs a small tolerance. Arena placements (GPUI's element arena) are not heap allocations and are not counted once the arena is warm. Needs `bench_metrics::CountingAllocator` as the global allocator, which `gpui::bench_main!` installs; it wraps any allocator (`CountingAllocator<MiMalloc>`) and costs a few relaxed atomics per allocation. For heap held between iterations, read `bench_metrics::allocation_stats()` before and after setup; `live_bytes()` is allocated minus freed.
+- **allocations**, **foreground allocations**, and **allocated bytes**: heap allocations (reallocations count as one each) across every thread and on the benchmark thread alone, and the bytes requested across every thread, per iteration. Background workers allocate on their own schedule, so the foreground count excludes that noise. It can still vary between samples when the workload does, e.g. frames coalescing or caches growing in early samples, so a CI gate needs a small tolerance. Arena placements (GPUI's element arena) are not heap allocations and are not counted once the arena is warm. Needs `gpui::CountingAllocator` as the global allocator, which `gpui::bench_main!` installs; it wraps any allocator (`CountingAllocator<MiMalloc>`) and costs a few relaxed atomics per allocation. For heap held between iterations, read `bench_metrics::allocation_stats()` before and after setup (this needs a dependency on the `bench_metrics` crate from the same GPUI source); `live_bytes()` is allocated minus freed.
 
 Run one benchmark process per machine at a time. Hardware counters are per task, so instruction counts stay correct next to a concurrent `cargo bench`, but wall time, IPC, and cache misses share the hardware and degrade, and two processes requesting counters can exceed a core's counter slots, at which point the kernel multiplexes and the counts become scaled estimates (a warning is printed once). Within one process, benchmarks already run sequentially; process-wide counters can still attribute a previous benchmark's trailing background work to the next benchmark's first sample, which the foreground-thread metrics are immune to.
 
@@ -174,28 +190,28 @@ Platform support: on Linux, hardware counters come from `perf_event_open` and ne
 
 Never present instructions alone for a latency claim; pair them with wall time and the frame metrics from the same run. Other Criterion measurements plug in with `criterion_group!` and `config = Criterion::default().with_measurement(gpui::BenchMeasurement::new(primary).with_secondary("name", other))`.
 
-#### Benchmarks outside GPUI
+#### Benchmarks that don't use GPUI
 
-`bench_metrics` has no GPUI dependency, so any Criterion benchmark in the workspace (`sum_tree`, `gpui_scheduler`, ...) gets the same metrics and the same `BENCH_MEASUREMENT` switch. Add `bench_metrics.workspace = true` to `[dev-dependencies]`, take `&mut Criterion<bench_metrics::BenchMeasurement>` in the benchmark functions, and register them with:
+The metrics don't depend on GPUI. A plain Criterion benchmark of non-UI code, such as a parser or data structure in your app, gets the same metrics and the same `BENCH_MEASUREMENT` switch through `gpui::BenchMeasurement`. Its `criterion` dependency must be the version gpui uses (0.8), or the measurement types won't match. Take `&mut Criterion<gpui::BenchMeasurement>` in the benchmark functions and register them with:
 
 ```rust
 criterion_group! {
     name = benches;
     config = Criterion::default()
-        .with_measurement(bench_metrics::BenchMeasurement::from_env_or_exit());
-    targets = sum_tree_benchmarks
+        .with_measurement(gpui::BenchMeasurement::from_env_or_exit());
+    targets = parser_benchmarks
 }
 ```
 
-That alone switches Criterion's analyzed metric with `BENCH_MEASUREMENT=instructions`. To also print the per-iteration secondaries, run each routine through a `MetricReport`, which counts iterations for you:
+That alone switches Criterion's analyzed metric with `BENCH_MEASUREMENT=instructions`. To also print the per-iteration secondaries, run each routine through a `gpui::MetricReport`, which counts iterations for you:
 
 ```rust
-let report = bench_metrics::MetricReport::new();
-group.bench_function("from_iter", |b| report.iter(b, || build_tree(&items)));
+let report = gpui::MetricReport::new();
+group.bench_function("parse", |b| report.iter(b, || parse(&input)));
 report.print("  ");
 ```
 
-Criterion's `Throughput` lines keep working alongside. Page faults per iteration are a useful allocation-pressure signal even without a counting allocator; for exact counts, install `bench_metrics::CountingAllocator` as the binary's `#[global_allocator]`.
+Criterion's `Throughput` lines keep working alongside. Page faults per iteration are a useful allocation-pressure signal even without a counting allocator; for exact counts, install `gpui::CountingAllocator` as the binary's `#[global_allocator]`.
 
 ### `bench_iter`: synchronous functions and compute work
 
@@ -272,7 +288,7 @@ On platforms without a headless renderer (currently Windows), GPUI still perform
 - p50, p90, p95, p99, and maximum durations;
 - total and maximum frame-budget overruns.
 
-Frame-budget overruns are a synthetic missed-deadline proxy because the headless harness has no display vsync. Do not call them literal display-dropped frames. Supplement important results with app automation and an Instruments, xctrace, miniprof, or equivalent profile.
+Frame-budget overruns are a synthetic missed-deadline proxy because the headless harness has no display vsync. Do not call them literal display-dropped frames. Supplement important results with app automation and an Instruments, xctrace, perf, or equivalent profile.
 
 The report may include Criterion warmup and calibration events even though Criterion's timing estimate uses its measurement phase. Read the current `BenchReport` implementation before interpreting its sample count or percentiles.
 
@@ -348,8 +364,6 @@ Parameterize workload sizes and report throughput units when they clarify scalin
 8. Report raw before/after numbers and percentage changes. Keep regressions and tradeoffs visible.
 9. Profile when the benchmark shows a change but does not explain the hot path.
 
-For GPUI's own renderer and frame benchmarks in `gpui_platform`, `script/gpui-bench-compare BASELINE CANDIDATE` does steps 3 to 7: it builds both revisions once with the invoking checkout's benchmark code, alternates bounded runs with foreground instructions as the primary metric, and keeps raw logs and a `summary.json` under `target/gpui-bench-compare`. Narrow it with `--filter '<criterion regex>'`, and run `script/gpui-bench-compare --help` for the other options. It requires Python 3.12+ on Linux or macOS.
-
 Do not treat a benchmark that only passes on the fixed branch as valid before understanding why it cannot run on the baseline.
 
 ## Profile with Instruments and xctrace
@@ -359,7 +373,7 @@ Use `cargo bench`'s default optimized profile for benchmark timing. For attribut
 ```sh
 RUSTFLAGS="-C link-arg=-Wl,-no_deduplicate -C codegen-units=1" \
   cargo bench -p <package> --bench <target> \
-  --features bench-support --no-run
+  --no-run
 ```
 
 These flags improve Rust symbol attribution but change code generation. Do not use that build for baseline timing numbers.
@@ -396,9 +410,9 @@ Delegate independent analysis, not competing benchmark measurements.
 Useful parallel roles:
 
 - **Production-path auditor:** maps the real entry point, queues, executors, storage, rendering, and completion signal; read-only.
-- **Feature-isolation auditor:** proves the graph contains no `test-support` and identifies the smallest `bench-support` seams; read-only.
+- **Feature-isolation auditor:** proves the graph contains no `test-support` and identifies the smallest benchmark-feature seams; read-only.
 - **Workload designer:** derives realistic fixed inputs from the incident, trace, or production data shapes and defines correctness checks; read-only.
-- **Profile analyst:** analyzes an existing xctrace or miniprof without loading the raw profile into model context.
+- **Profile analyst:** analyzes an existing xctrace or perf profile without loading the raw profile into model context.
 
 Keep one owner for benchmark implementation and measured runs. Do not let two agents modify the same fixture or run CPU or GPU measurements concurrently.
 
@@ -410,7 +424,7 @@ Every delegated task must state:
 - the five-minute timeout for every benchmark invocation;
 - required correctness checks and metrics;
 - whether the task is read-only or may edit;
-- that no PR should be opened until the benchmark reproduces the baseline and validates the candidate.
+- that no change should be proposed until the benchmark reproduces the baseline and validates the candidate.
 
 Ask agents to retain large trace exports and benchmark logs on disk and report only focused aggregates.
 
@@ -420,7 +434,7 @@ Before accepting a GPUI benchmark, verify:
 
 - [ ] The benchmark states the user-visible performance hypothesis.
 - [ ] The exact benchmark feature graph has zero `test-support` occurrences.
-- [ ] Any `bench-support` seam is narrow and production-faithful.
+- [ ] Any benchmark-feature seam is narrow and production-faithful.
 - [ ] The benchmark uses production storage, executors, and render paths where they affect the result.
 - [ ] Setup is excluded from the timed interval unless setup is the operation being measured.
 - [ ] Inputs are deterministic, fixed, realistic, and include a severe case.
