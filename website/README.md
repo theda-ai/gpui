@@ -29,7 +29,7 @@ The homepage counter runs in its own iframe and starts only after you choose
 **Run the demo**. The code shown on the left is the Rust source the demo
 actually compiles.
 
-Install [rustup](https://rustup.rs/) and [Trunk](https://trunkrs.dev/). From
+Install [rustup](https://rustup.rs/) and [Trunk](https://trunk-rs.github.io/trunk/). From
 `website/`, run `rustup target add wasm32-unknown-unknown`, then
 `pnpm demo:build` before opening or refreshing the site. Trunk writes static
 assets to `public/demos/counter/`, which Astro copies into the production build.

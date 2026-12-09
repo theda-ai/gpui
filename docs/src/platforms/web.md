@@ -10,7 +10,7 @@ WebGL2 support.
 
 ## Run the gallery {#run-the-gallery}
 
-Install [rustup](https://rustup.rs/) and [Trunk](https://trunkrs.dev/), then run
+Install [rustup](https://rustup.rs/) and [Trunk](https://trunk-rs.github.io/trunk/), then run
 these commands from the GPUI repository root:
 
 ```sh
