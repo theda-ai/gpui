@@ -113,6 +113,34 @@ SEED=7 ITERATIONS=1 cargo test --manifest-path crates/gpui/Cargo.toml \
 In PowerShell, set the variables with `$env:SEED = "7"` and
 `$env:ITERATIONS = "1"` before running the Cargo command.
 
+## Check for leaked entities {#check-for-leaked-entities}
+
+Take a snapshot with `App::leak_detector_snapshot` before the work you want to
+check, then call `App::assert_no_new_leaks` after it. From a `TestAppContext`,
+reach them through `cx.update`:
+
+```rust
+let snapshot = cx.update(|cx| cx.leak_detector_snapshot());
+// Open and close the view under test.
+cx.update(|cx| cx.assert_no_new_leaks(&snapshot));
+```
+
+The assertion panics and lists the type of every entity created after the
+snapshot that still has a strong handle. To check one entity, call
+`weak_entity.assert_released()` after dropping its last strong handle.
+
+Leak tracking adds bookkeeping to every entity handle, so `test-support` does
+not compile it in. Without it, `assert_no_new_leaks` checks nothing and
+`assert_released` can't list the live handles. Enable it with the
+`leak-detection` feature, or set `GPUI_LEAK_DETECTION=1` when building:
+
+```sh
+GPUI_LEAK_DETECTION=1 cargo test -p your_app
+```
+
+Set `LEAK_BACKTRACE=1` as well to include the backtrace of each leaked
+handle's creation in the panic message.
+
 ## Test properties with generated inputs {#property-tests}
 
 A property test checks a claim of the form "for any input X, Y holds." Use

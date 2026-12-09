@@ -50,6 +50,10 @@ jobs:
           tool: nextest
       - &workspace_tests
         name: Run workspace tests
+        # `test-support` doesn't compile in entity leak tracking, so without
+        # this, leak assertions outside gpui's own unit tests check nothing.
+        env:
+          GPUI_LEAK_DETECTION: '1'
         run: cargo nextest run --locked --workspace --no-fail-fast --no-tests=warn
       - &cache_stats
         name: Show sccache statistics
