@@ -4125,6 +4125,18 @@ impl Window {
         self.mouse_position
     }
 
+    /// Moves the pointer to `position`, in window coordinates, and makes it
+    /// the window's mouse position. Returns `false`, changing nothing, where
+    /// the platform does not let an application move the pointer (Wayland,
+    /// the web, iOS, headless).
+    pub fn warp_mouse(&mut self, position: Point<Pixels>) -> bool {
+        if !self.platform_window.warp_mouse(position) {
+            return false;
+        }
+        self.mouse_position = position;
+        true
+    }
+
     /// Captures the pointer for the given hitbox. While captured, all mouse move and mouse up
     /// events will be routed to listeners that check this hitbox's `is_hovered` status,
     /// regardless of actual hit testing. This enables drag operations that continue
@@ -8971,6 +8983,20 @@ mod tests {
             assert_eq!(handles.handles.len(), 0);
             assert!(handles.dropped_handles.is_empty());
         });
+    }
+
+    #[gpui::test]
+    fn test_warp_mouse_moves_the_pointer_and_the_mouse_position(cx: &mut TestAppContext) {
+        let window = cx.add_window(|_, _| EmptyView);
+        let to = point(px(120.), px(45.5));
+        let warped = window
+            .update(cx, |_, window, _| {
+                let warped = window.warp_mouse(to);
+                (warped, window.mouse_position())
+            })
+            .unwrap();
+        assert_eq!(warped, (true, to));
+        assert_eq!(cx.test_window(window.into()).warps(), vec![to]);
     }
 
     #[gpui::test]

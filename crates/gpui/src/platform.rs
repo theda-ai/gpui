@@ -1317,6 +1317,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn appearance(&self) -> WindowAppearance;
     fn display(&self) -> Option<Rc<dyn PlatformDisplay>>;
     fn mouse_position(&self) -> Point<Pixels>;
+    /// Moves the pointer to `position`, in window coordinates. Returns
+    /// `false` where the platform does not let an application move the
+    /// pointer (Wayland, the web, iOS, headless).
+    fn warp_mouse(&self, _position: Point<Pixels>) -> bool {
+        false
+    }
     fn modifiers(&self) -> Modifiers;
     fn capslock(&self) -> Capslock;
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler);

@@ -1502,6 +1502,37 @@ impl PlatformWindow for X11Window {
         Some(self.0.state.borrow().display.clone())
     }
 
+    fn warp_mouse(&self, position: Point<Pixels>) -> bool {
+        let scale_factor = self.0.state.borrow().scale_factor;
+        let to = |v: Pixels| {
+            (f32::from(v) * scale_factor)
+                .round()
+                .clamp(i16::MIN as f32, i16::MAX as f32) as i16
+        };
+        let warped = self
+            .0
+            .xcb
+            .warp_pointer(
+                x11rb::NONE,
+                self.0.x_window,
+                0,
+                0,
+                0,
+                0,
+                to(position.x),
+                to(position.y),
+            )
+            .map_err(anyhow::Error::from)
+            .and_then(|cookie| cookie.check().map_err(anyhow::Error::from))
+            .context("X11 WarpPointer failed.")
+            .log_err()
+            .is_some();
+        if warped {
+            xcb_flush(&self.0.xcb);
+        }
+        warped
+    }
+
     fn mouse_position(&self) -> Point<Pixels> {
         get_reply(
             || "X11 QueryPointer failed.",

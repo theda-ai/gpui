@@ -1787,6 +1787,31 @@ impl PlatformWindow for MacWindow {
         convert_mouse_position(position, self.content_size().height)
     }
 
+    fn warp_mouse(&self, position: Point<Pixels>) -> bool {
+        use core_graphics::display::CGDisplay;
+        use core_graphics::geometry::CGPoint;
+
+        // Window coordinates are top-left based; the window's base
+        // coordinates are bottom-left based (the inverse of
+        // `convert_mouse_position`).
+        let height = self.content_size().height;
+        let base = NSPoint::new(
+            f32::from(position.x) as f64,
+            f32::from(height - position.y) as f64,
+        );
+        let screen = self.0.lock().native_window().convertPointToScreen(base);
+        // Cocoa's global coordinates grow up from the bottom of the main
+        // display; Quartz's grow down from its top.
+        let main_height = CGDisplay::main().bounds().size.height;
+        let to = CGPoint::new(screen.x, main_height - screen.y);
+        if CGDisplay::warp_mouse_cursor_position(to).is_err() {
+            return false;
+        }
+        // A warp detaches the pointer from the mouse for a moment; join them
+        // again so the next movement starts from the new position.
+        CGDisplay::associate_mouse_and_mouse_cursor_position(true).is_ok()
+    }
+
     fn modifiers(&self) -> Modifiers {
         current_modifiers()
     }

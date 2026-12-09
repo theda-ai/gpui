@@ -722,6 +722,23 @@ impl PlatformWindow for WindowsWindow {
         logical_point(point.x as f32, point.y as f32, scale_factor)
     }
 
+    fn warp_mouse(&self, position: Point<Pixels>) -> bool {
+        let scale_factor = self.scale_factor();
+        let mut point = POINT {
+            x: (f32::from(position.x) * scale_factor).round() as i32,
+            y: (f32::from(position.y) * scale_factor).round() as i32,
+        };
+        unsafe {
+            if !ClientToScreen(self.0.hwnd, &mut point).as_bool() {
+                return false;
+            }
+            SetCursorPos(point.x, point.y)
+                .context("unable to set cursor position")
+                .log_err()
+                .is_some()
+        }
+    }
+
     fn modifiers(&self) -> Modifiers {
         current_modifiers()
     }

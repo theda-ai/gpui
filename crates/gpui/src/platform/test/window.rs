@@ -21,6 +21,8 @@ use std::{
 pub(crate) struct TestWindowState {
     a11y_callbacks: Option<crate::A11yCallbacks>,
     pub(crate) bounds: Bounds<Pixels>,
+    /// Every pointer warp asked of this window, in order.
+    pub(crate) warps: Vec<Point<Pixels>>,
     pub(crate) handle: AnyWindowHandle,
     display: Rc<dyn PlatformDisplay>,
     pub(crate) title: Option<String>,
@@ -122,6 +124,7 @@ impl TestWindow {
         Self(Rc::new(Mutex::new(TestWindowState {
             a11y_callbacks: None,
             bounds: params.bounds,
+            warps: Vec::new(),
             display,
             platform,
             handle,
@@ -247,6 +250,11 @@ impl TestWindow {
             callback(insets);
             self.0.lock().insets_callback = Some(callback);
         }
+    }
+
+    /// Every pointer warp asked of this window, in order.
+    pub fn warps(&self) -> Vec<Point<Pixels>> {
+        self.0.lock().warps.clone()
     }
 
     pub fn virtual_keyboard_requests(&self) -> usize {
@@ -466,6 +474,11 @@ impl PlatformWindow for TestWindow {
 
     fn mouse_position(&self) -> Point<Pixels> {
         Point::default()
+    }
+
+    fn warp_mouse(&self, position: Point<Pixels>) -> bool {
+        self.0.lock().warps.push(position);
+        true
     }
 
     fn modifiers(&self) -> crate::Modifiers {
