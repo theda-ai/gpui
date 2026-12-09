@@ -131,6 +131,44 @@ jobs:
       - run: cargo clippy --locked --workspace --release --all-targets --all-features -- --deny warnings
       - *cache_stats
 
+  # Every other build here enables `test-support` (through dev-dependencies or
+  # `--all-features`), so only this one sees the crates as applications build
+  # them. It skips pull requests to keep them cheap. Only runs on `main` save
+  # cache volumes, so it also runs on pushes; that fills its own cache tag, whose
+  # check-mode artifacts no other job shares, for the merge queue to restore.
+  # Windows runners have no cache volume.
+  linux_check:
+    if: inputs.linux && github.event_name != 'pull_request'
+    name: Check without test-support (Linux)
+    runs-on: namespace-profile-8x16-ubuntu-2204;overrides.cache-tag=gpui-check-linux
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *setup
+      - *linux_deps
+      - &workspace_check
+        name: Check the workspace without dev-dependencies
+        run: cargo check --locked --workspace
+      - *cache_stats
+
+  macos_check:
+    if: inputs.macos && github.event_name != 'pull_request'
+    name: Check without test-support (macOS)
+    runs-on: namespace-profile-mac-small;overrides.cache-tag=gpui-check-macos
+    timeout-minutes: 60
+    steps: &check_steps
+      - *checkout
+      - *setup
+      - *workspace_check
+      - *cache_stats
+
+  windows_check:
+    if: inputs.windows && github.event_name != 'pull_request'
+    name: Check without test-support (Windows)
+    runs-on: namespace-profile-16x32-windows-2022-gpui
+    timeout-minutes: 60
+    steps: *check_steps
+
   doctests:
     if: inputs.linux
     name: Doctests
