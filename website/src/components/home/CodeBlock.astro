@@ -1,0 +1,42 @@
+---
+import { Code } from "astro:components";
+
+interface Props {
+  code: string;
+  lang?: "rust" | "css";
+  class?: string;
+}
+
+const { code, lang = "rust", class: className } = Astro.props;
+---
+
+<Code
+  {code}
+  {lang}
+  themes={{ light: "light-plus", dark: "one-dark-pro" }}
+  defaultColor={false}
+  class:list={["overflow-auto p-2", className]}
+  tabindex="0"
+/>
+
+<style>
+  pre {
+    counter-reset: code-line;
+  }
+
+  pre > :global(code > .line)::before {
+    counter-increment: code-line;
+    content: counter(code-line);
+    content: counter(code-line) / "";
+    display: inline-block;
+    width: 3ch;
+    margin-inline-end: 1.5ch;
+    color: var(--color-neutral-500);
+    text-align: right;
+    user-select: none;
+
+    @media (prefers-color-scheme: dark) {
+      color: var(--color-neutral-400);
+    }
+  }
+</style>

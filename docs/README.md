@@ -1,32 +1,28 @@
 # GPUI docs
 
-## Preview the book
+## Preview the docs
 
-From the repository root, install [mdBook](https://rust-lang.github.io/mdBook/)
-and open the preview. The book runs its metadata tooling directly with Cargo:
+From the repository root, run the Astro dev server with Node.js and pnpm:
 
 ```sh
-cargo install mdbook --version 0.4.37 --locked
-mdbook serve docs --open
+cd website
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-If you edit a Rust example, save the chapter that includes it to refresh the
-preview. Cargo recompiles the preprocessor and renderer on the next book build
-if their source has changed.
+Open `/docs/` at the URL Astro prints. If you edit a Rust example, restart the
+dev server to refresh the excerpts.
 
 ## Check a chapter
 
-From the repository root, build the site into `docs/book/` and check Markdown
-formatting with Prettier (requires Node.js):
+From the repository root, build and test the site, then check Markdown
+formatting with Prettier:
 
 ```sh
-mdbook build docs
+pnpm --dir website test:docs
 cd docs
 npx --yes prettier@3.5.0 --check src/
 ```
-
-Check the build log for include errors. mdBook 0.4.37 can report one even when
-it exits successfully.
 
 ## Page metadata
 
@@ -35,17 +31,7 @@ Both `title` and `description` are required and must be nonempty strings. `title
 sets the browser tab title, while the H1 in Markdown sets the visible heading.
 `description` sets the page's HTML meta description.
 
-The `gpui-metadata` preprocessor checks the frontmatter and passes it to the
-`gpui-html` renderer. The renderer removes the metadata from the chapter body,
-runs mdBook's stock HTML renderer and theme, and fills in the title and
-description in each chapter's HTML head. This also applies to the book landing
-page; generated pages such as the print view keep the book-wide defaults.
-
-To test metadata handling from the repository root:
-
-```sh
-cargo test --manifest-path docs/docs_preprocessor/Cargo.toml --locked
-```
+Astro validates the frontmatter when it loads the chapters.
 
 ## Check a Rust example
 
@@ -63,5 +49,5 @@ installs on Ubuntu.
 ## Add a chapter
 
 See the [writing guide](AGENTS.md) before adding a chapter. Add pages to
-[`src/SUMMARY.md`](src/SUMMARY.md) with paths relative to that file. A missing
-chapter file is a build error; mdBook doesn't generate it for you.
+[`src/SUMMARY.md`](src/SUMMARY.md) with paths relative to that file. The site
+build fails if the summary links to a missing chapter.

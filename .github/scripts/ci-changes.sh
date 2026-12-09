@@ -38,6 +38,7 @@ classify() {
     local path="$1"
 
     case "$path" in
+        website/*) ;;
         Cargo.toml | Cargo.lock | */Cargo.toml | */Cargo.lock) deps=true ;;
         LICENSE-* | */LICENSE-* | script/licenses/* | script/check-licenses) deps=true ;;
     esac
@@ -47,10 +48,9 @@ classify() {
     esac
 
     case "$path" in
-        # The book and its tooling are covered by check_docs.yml.
-        docs/*) ;;
+        # The site and docs have their own workflows.
+        docs/* | website/*) ;;
         .github/workflows/check_docs.yml | .github/workflows/deploy_docs.yml) ;;
-        .github/actions/build-docs/*) ;;
 
         crates/scheduler/*) miri=true; natives; platforms ;;
 
