@@ -2165,9 +2165,10 @@ dependencies = [
  "getrandom 0.3.4",
  "gpui_macros",
  "gpui_platform",
+ "gpui_platform_web",
+ "gpui_scheduler",
  "gpui_shared_string",
  "gpui_util",
- "gpui_web",
  "hdrhistogram",
  "heapless",
  "http_client",
@@ -2197,7 +2198,6 @@ dependencies = [
  "refineable",
  "regex",
  "resvg",
- "scheduler",
  "schemars",
  "seahash",
  "serde",
@@ -2228,7 +2228,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_apple"
+name = "gpui_macros"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "gpui_platform"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bench_metrics",
+ "console_error_panic_hook",
+ "criterion",
+ "gpui",
+ "gpui_platform_ios",
+ "gpui_platform_linux",
+ "gpui_platform_macos",
+ "gpui_platform_web",
+ "gpui_platform_windows",
+ "gpui_renderer_wgpu",
+]
+
+[[package]]
+name = "gpui_platform_apple"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2266,31 +2294,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_d3d11"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "etagere",
- "find-msvc-tools",
- "gpui",
- "gpui_util",
- "image",
- "itertools 0.14.0",
- "log",
- "parking_lot",
- "windows 0.62.2",
-]
-
-[[package]]
-name = "gpui_ios"
+name = "gpui_platform_ios"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
  "futures",
  "gpui",
- "gpui_apple",
  "gpui_platform",
+ "gpui_platform_apple",
  "log",
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -2304,7 +2316,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_linux"
+name = "gpui_platform_linux"
 version = "0.1.0"
 dependencies = [
  "accesskit",
@@ -2318,8 +2330,8 @@ dependencies = [
  "filedescriptor",
  "futures",
  "gpui",
+ "gpui_renderer_wgpu",
  "gpui_util",
- "gpui_wgpu",
  "http_client",
  "libc",
  "log",
@@ -2346,7 +2358,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_macos"
+name = "gpui_platform_macos"
 version = "0.1.0"
 dependencies = [
  "accesskit",
@@ -2361,7 +2373,8 @@ dependencies = [
  "foreign-types",
  "futures",
  "gpui",
- "gpui_apple",
+ "gpui_platform_apple",
+ "gpui_scheduler",
  "gpui_util",
  "image",
  "itertools 0.14.0",
@@ -2377,7 +2390,6 @@ dependencies = [
  "objc2-user-notifications",
  "parking_lot",
  "raw-window-handle",
- "scheduler",
  "semver",
  "serde_json",
  "smallvec",
@@ -2386,54 +2398,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_macros"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "gpui_platform"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bench_metrics",
- "console_error_panic_hook",
- "criterion",
- "gpui",
- "gpui_ios",
- "gpui_linux",
- "gpui_macos",
- "gpui_web",
- "gpui_wgpu",
- "gpui_windows",
-]
-
-[[package]]
-name = "gpui_shared_string"
-version = "0.1.0"
-dependencies = [
- "schemars",
- "serde",
- "smol_str",
-]
-
-[[package]]
-name = "gpui_util"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "log",
- "rustc-hash 2.1.4",
- "which",
-]
-
-[[package]]
-name = "gpui_web"
+name = "gpui_platform_web"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2441,14 +2406,14 @@ dependencies = [
  "console_error_panic_hook",
  "futures",
  "gpui",
+ "gpui_renderer_wgpu",
+ "gpui_scheduler",
  "gpui_util",
- "gpui_wgpu",
  "http_client",
  "js-sys",
  "log",
  "parking_lot",
  "raw-window-handle",
- "scheduler",
  "smallvec",
  "unicode-properties",
  "unicode-script",
@@ -2462,7 +2427,51 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_wgpu"
+name = "gpui_platform_windows"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "accesskit_windows",
+ "anyhow",
+ "dunce",
+ "futures",
+ "gpui",
+ "gpui_renderer_d3d11",
+ "gpui_scheduler",
+ "gpui_util",
+ "image",
+ "itertools 0.14.0",
+ "log",
+ "parking_lot",
+ "rand 0.9.5",
+ "raw-window-handle",
+ "smallvec",
+ "uuid",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
+ "windows-registry",
+ "zed-scap",
+]
+
+[[package]]
+name = "gpui_renderer_d3d11"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "etagere",
+ "find-msvc-tools",
+ "gpui",
+ "gpui_util",
+ "image",
+ "itertools 0.14.0",
+ "log",
+ "parking_lot",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "gpui_renderer_wgpu"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2491,31 +2500,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_windows"
+name = "gpui_scheduler"
 version = "0.1.0"
 dependencies = [
- "accesskit",
- "accesskit_windows",
- "anyhow",
- "dunce",
+ "async-task",
+ "backtrace",
+ "flume",
  "futures",
- "gpui",
- "gpui_d3d11",
- "gpui_util",
- "image",
- "itertools 0.14.0",
- "log",
  "parking_lot",
  "rand 0.9.5",
- "raw-window-handle",
- "scheduler",
- "smallvec",
- "uuid",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "windows-numerics 0.3.1",
- "windows-registry",
- "zed-scap",
+ "wasm_thread",
+ "web-time",
+]
+
+[[package]]
+name = "gpui_shared_string"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "smol_str",
+]
+
+[[package]]
+name = "gpui_util"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "rustc-hash 2.1.4",
+ "which",
 ]
 
 [[package]]
@@ -5011,20 +5025,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "scheduler"
-version = "0.1.0"
-dependencies = [
- "async-task",
- "backtrace",
- "flume",
- "futures",
- "parking_lot",
- "rand 0.9.5",
- "wasm_thread",
- "web-time",
 ]
 
 [[package]]

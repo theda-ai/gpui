@@ -101,7 +101,7 @@ Scale the checks to what the change touches. These mirror
     gap.
 - Docs changes (`docs/`): `npx --yes prettier@3.5.0 --check src/` from `docs/`
   if `npx` is available.
-- Web gallery changes (`crates/gpui_web/examples/hello_web`): test from that
+- Web gallery changes (`crates/gpui_platform_web/examples/hello_web`): test from that
   directory; it has its own workspace and toolchain.
 
 Never skip, silence or work around a failing check. Fix failures your change
@@ -113,7 +113,7 @@ change didn't cause with evidence.
 Follow `CONTRIBUTING.md` and `.github/pull_request_template.md`.
 
 - **Title:** short, in the repo's style, prefixed with the main crate, e.g.
-  `gpui_windows: Apply mouse wheel setting changes without restarting`.
+  `gpui_platform_windows: Apply mouse wheel setting changes without restarting`.
 - **Summary:** what problem the change solves, how, and why it matters. Write
   it from the diff and the user's request. If the PR already has a summary,
   keep it and update it only where the change has moved on. Add `Closes #N` for

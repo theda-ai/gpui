@@ -52,11 +52,11 @@ Use these forms on `#[gpui::test(arguments)]`:
 - `ITERATIONS=<usize>` — overrides the `iterations = ...` value at runtime. Use to sweep many seeds without editing the test.
 - `PENDING_TRACES=1` or `PENDING_TRACES=true` — captures and prints pending task traces when the test scheduler panics with `Parking forbidden`. Use this when `run_until_parked()` or teardown reports pending work.
 - `GPUI_RUN_UNTIL_PARKED_LOG=1` — logs when `allow_parking()` is enabled. Use to find tests that explicitly permit parking/pending work.
-- `DEBUG_SCHEDULER=1` — prints scheduler clock/timer debugging from `scheduler::TestScheduler`.
+- `DEBUG_SCHEDULER=1` — prints scheduler clock/timer debugging from `gpui_scheduler::TestScheduler`.
 
 ### Lower-level scheduler tests
 
-- `SCHEDULER_NONINTERACTIVE=1` — suppresses interactive seed progress output in `scheduler::TestScheduler::many`. This does not affect the `#[gpui::test]` harness path.
+- `SCHEDULER_NONINTERACTIVE=1` — suppresses interactive seed progress output in `gpui_scheduler::TestScheduler::many`. This does not affect the `#[gpui::test]` harness path.
 
 ### General Rust test debugging vars often useful with GPUI tests
 

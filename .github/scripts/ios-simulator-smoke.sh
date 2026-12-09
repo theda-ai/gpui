@@ -62,13 +62,13 @@ print(runtime["identifier"], device_type["identifier"])
 PY
 read -r runtime device_type < "$scratch/selection"
 
-bash crates/gpui_ios/examples/ios/build-simulator.sh --locked
+bash crates/gpui_platform_ios/examples/ios/build-simulator.sh --locked
 app="$target_dir/gpui-ios-example/GPUIIosExample.app"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 app_executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 export IPHONEOS_DEPLOYMENT_TARGET
 IPHONEOS_DEPLOYMENT_TARGET="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
-cargo test --locked -p gpui_ios --test text_input --target "$target" --no-run \
+cargo test --locked -p gpui_platform_ios --test text_input --target "$target" --no-run \
     --message-format=json-render-diagnostics > "$scratch/cargo.json"
 harness="$(python3 - "$scratch/cargo.json" <<'PY'
 import json

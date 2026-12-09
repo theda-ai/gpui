@@ -52,7 +52,7 @@ classify() {
         docs/* | website/*) ;;
         .github/workflows/check_docs.yml | .github/workflows/deploy_docs.yml) ;;
 
-        crates/scheduler/*) miri=true; natives; platforms ;;
+        crates/gpui_scheduler/*) miri=true; natives; platforms ;;
 
         # Manifests and build scripts are resolved and compiled on every
         # host, even for a crate whose source is gated to one platform.
@@ -60,15 +60,15 @@ classify() {
 
         # These backends are gated at the crate root, so their source only
         # reaches the hosts and smokes that compile it.
-        crates/gpui_linux/*) native_linux=true linux=true ;;
-        crates/gpui_windows/* | crates/gpui_d3d11/*) native_windows=true windows=true ;;
-        crates/gpui_macos/*) native_macos=true metal=true ;;
-        crates/gpui_apple/*) native_macos=true metal=true ios=true ;;
-        crates/gpui_ios/*) ios=true ;;
+        crates/gpui_platform_linux/*) native_linux=true linux=true ;;
+        crates/gpui_platform_windows/* | crates/gpui_renderer_d3d11/*) native_windows=true windows=true ;;
+        crates/gpui_platform_macos/*) native_macos=true metal=true ;;
+        crates/gpui_platform_apple/*) native_macos=true metal=true ios=true ;;
+        crates/gpui_platform_ios/*) ios=true ;;
 
         # These backends also compile on the native hosts.
-        crates/gpui_wgpu/*) natives; linux=true web=true ;;
-        crates/gpui_web/*) natives; web=true ;;
+        crates/gpui_renderer_wgpu/*) natives; linux=true web=true ;;
+        crates/gpui_platform_web/*) natives; web=true ;;
 
         # Every other crate is shared by all platforms.
         crates/*) natives; platforms ;;

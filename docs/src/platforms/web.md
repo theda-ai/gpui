@@ -14,7 +14,7 @@ Install [rustup](https://rustup.rs/) and [Trunk](https://trunkrs.dev/), then run
 these commands from the GPUI repository root:
 
 ```sh
-cd crates/gpui_web/examples/hello_web
+cd crates/gpui_platform_web/examples/hello_web
 trunk serve
 ```
 

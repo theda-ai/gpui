@@ -108,7 +108,7 @@ jobs:
         with: { cache: rust, path: '~/.rustup' }
       - run: rustup toolchain install nightly-2026-09-09 --profile minimal --component miri --component rust-src
       - run: cargo +nightly-2026-09-09 miri clean
-      - run: cargo +nightly-2026-09-09 miri test --locked -p scheduler
+      - run: cargo +nightly-2026-09-09 miri test --locked -p gpui_scheduler
 
   dependencies_and_licenses:
     needs: changes

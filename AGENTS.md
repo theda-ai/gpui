@@ -72,6 +72,6 @@ and `docs/`. For what we merge, read [CONTRIBUTING.md](CONTRIBUTING.md).
 - Never assert wall-clock durations in tests. Use the test scheduler's clock.
 - Keep performance benchmarks on `bench-support`, not `test-support`. The
   deterministic test scheduler is not representative of the platform executor.
-- The browser gallery in `crates/gpui_web/examples/hello_web` has its own Cargo
+- The browser gallery in `crates/gpui_platform_web/examples/hello_web` has its own Cargo
   workspace and toolchain. Test it from that directory; root workspace tests
   do not build or run the gallery.

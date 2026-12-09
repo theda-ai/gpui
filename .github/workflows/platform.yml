@@ -150,12 +150,12 @@ jobs:
         uses: namespacelabs/nscloud-cache-action@a90bb5d4b27522ce881c6e98eebd7d7e6d1653f9
         with:
           path: |
-            crates/gpui_web/examples/hello_web/target
+            crates/gpui_platform_web/examples/hello_web/target
             ~/.cache/trunk
       - name: Check single-threaded Wasm on the workspace toolchain
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo check --locked -p gpui_web --no-default-features --target wasm32-unknown-unknown
+          cargo check --locked -p gpui_platform_web --no-default-features --target wasm32-unknown-unknown
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version: '24.23.0'
@@ -196,8 +196,8 @@ jobs:
           retention-days: 7
           path: |
             target/ci-web/
-            crates/gpui_web/examples/hello_web/target/*-test/*/chrome.log
-            crates/gpui_web/examples/hello_web/target/canvas-fallback-test/*/input.png
+            crates/gpui_platform_web/examples/hello_web/target/*-test/*/chrome.log
+            crates/gpui_platform_web/examples/hello_web/target/canvas-fallback-test/*/input.png
 
   ios-simulator:
     if: inputs.ios

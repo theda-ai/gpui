@@ -3,22 +3,22 @@ resolver = "2"
 members = [
     "crates/bench_metrics",
     "crates/gpui",
-    "crates/gpui_apple",
-    "crates/gpui_d3d11",
-    "crates/gpui_ios",
-    "crates/gpui_linux",
-    "crates/gpui_macos",
     "crates/gpui_macros",
     "crates/gpui_platform",
+    "crates/gpui_platform_apple",
+    "crates/gpui_platform_ios",
+    "crates/gpui_platform_linux",
+    "crates/gpui_platform_macos",
+    "crates/gpui_platform_web",
+    "crates/gpui_platform_windows",
+    "crates/gpui_renderer_d3d11",
+    "crates/gpui_renderer_wgpu",
+    "crates/gpui_scheduler",
     "crates/gpui_shared_string",
     "crates/gpui_util",
-    "crates/gpui_web",
-    "crates/gpui_wgpu",
-    "crates/gpui_windows",
     "crates/http_client",
     "crates/refineable",
     "crates/refineable/derive_refineable",
-    "crates/scheduler",
     "crates/sum_tree",
 ]
 
@@ -31,21 +31,21 @@ repository = "https://github.com/zed-industries/gpui"
 bench_metrics = { path = "crates/bench_metrics" }
 derive_refineable = { path = "crates/refineable/derive_refineable" }
 gpui = { path = "crates/gpui", default-features = false }
-gpui_apple = { path = "crates/gpui_apple" }
-gpui_d3d11 = { path = "crates/gpui_d3d11" }
-gpui_ios = { path = "crates/gpui_ios" }
-gpui_linux = { path = "crates/gpui_linux", default-features = false }
-gpui_macos = { path = "crates/gpui_macos", default-features = false }
 gpui_macros = { path = "crates/gpui_macros" }
 gpui_platform = { path = "crates/gpui_platform", default-features = false }
+gpui_platform_apple = { path = "crates/gpui_platform_apple" }
+gpui_platform_ios = { path = "crates/gpui_platform_ios" }
+gpui_platform_linux = { path = "crates/gpui_platform_linux", default-features = false }
+gpui_platform_macos = { path = "crates/gpui_platform_macos", default-features = false }
+gpui_platform_web = { path = "crates/gpui_platform_web", default-features = false }
+gpui_platform_windows = { path = "crates/gpui_platform_windows" }
+gpui_renderer_d3d11 = { path = "crates/gpui_renderer_d3d11" }
+gpui_renderer_wgpu = { path = "crates/gpui_renderer_wgpu" }
+gpui_scheduler = { path = "crates/gpui_scheduler" }
 gpui_shared_string = { path = "crates/gpui_shared_string" }
 gpui_util = { path = "crates/gpui_util" }
-gpui_web = { path = "crates/gpui_web", default-features = false }
-gpui_wgpu = { path = "crates/gpui_wgpu" }
-gpui_windows = { path = "crates/gpui_windows" }
 http_client = { path = "crates/http_client" }
 refineable = { path = "crates/refineable" }
-scheduler = { path = "crates/scheduler" }
 sum_tree = { path = "crates/sum_tree" }
 
 font-kit = { git = "https://github.com/zed-industries/font-kit", rev = "94b0f28166665e8fd2f53ff6d268a14955c82269", package = "zed-font-kit", version = "0.14.1-zed", default-features = false }

@@ -176,7 +176,7 @@ Never present instructions alone for a latency claim; pair them with wall time a
 
 #### Benchmarks outside GPUI
 
-`bench_metrics` has no GPUI dependency, so any Criterion benchmark in the workspace (`sum_tree`, `scheduler`, ...) gets the same metrics and the same `BENCH_MEASUREMENT` switch. Add `bench_metrics.workspace = true` to `[dev-dependencies]`, take `&mut Criterion<bench_metrics::BenchMeasurement>` in the benchmark functions, and register them with:
+`bench_metrics` has no GPUI dependency, so any Criterion benchmark in the workspace (`sum_tree`, `gpui_scheduler`, ...) gets the same metrics and the same `BENCH_MEASUREMENT` switch. Add `bench_metrics.workspace = true` to `[dev-dependencies]`, take `&mut Criterion<bench_metrics::BenchMeasurement>` in the benchmark functions, and register them with:
 
 ```rust
 criterion_group! {
