@@ -30,6 +30,31 @@ GPUI is pre-1.0 and evolves actively alongside Zed and Delta, so releases can in
 * **[GPUI Rust API Docs (`docs.rs`)](https://docs.rs/gpui):** Searchable reference for every GPUI type, trait, and styling method.
 * **[Official Examples](https://github.com/zed-industries/gpui/tree/main/crates/gpui/examples):** Runnable examples covering layout, text input, virtualized lists, custom shaders, menus, and AccessKit (`cargo run -p gpui --example hello_world`).
 
+## Optional Dependency Patches
+
+Some of GPUI's transitive dependencies have bugs that are fixed in forks but not in any release GPUI can use yet. GPUI doesn't apply these fixes itself, because Cargo ignores `[patch]` sections from dependencies. If you need a fix, add the matching entry to your application's root `Cargo.toml`:
+
+```toml
+[patch.crates-io]
+# Linux: limits idle callbacks to about 10 ms per event-loop dispatch, so a flood
+# of them can't starve input and display events. Not in any calloop release.
+calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+
+# Linux and other EGL users: returns an error instead of panicking when an EGL call
+# fails but eglGetError reports EGL_SUCCESS, which some drivers do. Not upstream.
+khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
+
+# Windows with the `screen-capture` feature: fixes monitor names in the screen
+# capture source list. Upstream fixed this in windows-capture 2.x
+# (NiiightmareXD/windows-capture#148), but scap still depends on 1.x.
+windows-capture = { git = "https://github.com/zed-industries/windows-capture.git", rev = "f0d6c1b6691db75461b732f6d5ff56eed002eeb9" }
+
+# Web with the `multithreaded` feature: silences wasm-bindgen's "using deprecated
+# parameters for the initialization function" warning that each worker thread
+# logs at startup. Threads work the same without it. Not upstream.
+wasm_thread = { git = "https://github.com/zed-industries/wasm_thread", rev = "0cf96c7708dfb97ccf3da50347e25edcf75d6937" }
+```
+
 ## Community
 
 Before contributing or participating in community spaces, please read the **[Zed Code of Conduct](https://zed.dev/code-of-conduct)**.
