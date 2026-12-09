@@ -2,7 +2,7 @@ name: Configure Rust CI
 description: Apply the CI-only Cargo settings and configure the build caches
 inputs:
   r2-account-id:
-    description: R2 account for trusted cache writers
+    description: R2 account for the sccache bucket (empty on fork pull requests)
     required: false
   r2-access-key-id:
     description: R2 access key ID
@@ -37,7 +37,7 @@ runs:
           echo '::warning::R2 cache not provisioned. Continuing uncached; this run cannot qualify remote caching.'
         fi
     - name: Configure sccache (Unix)
-      if: runner.os != 'Windows' && github.event_name == 'push' && github.repository == 'zed-industries/gpui' && inputs.bucket != '' && inputs.r2-account-id != '' && inputs.r2-access-key-id != '' && inputs.r2-secret-access-key != ''
+      if: runner.os != 'Windows' && github.repository == 'zed-industries/gpui' && inputs.bucket != '' && inputs.r2-account-id != '' && inputs.r2-access-key-id != '' && inputs.r2-secret-access-key != ''
       shell: bash
       env:
         R2_ACCOUNT_ID: ${{ inputs.r2-account-id }}
@@ -46,7 +46,7 @@ runs:
         SCCACHE_BUCKET: ${{ inputs.bucket }}
       run: ./script/setup-sccache
     - name: Configure sccache (Windows)
-      if: runner.os == 'Windows' && github.event_name == 'push' && github.repository == 'zed-industries/gpui' && inputs.bucket != '' && inputs.r2-account-id != '' && inputs.r2-access-key-id != '' && inputs.r2-secret-access-key != ''
+      if: runner.os == 'Windows' && github.repository == 'zed-industries/gpui' && inputs.bucket != '' && inputs.r2-account-id != '' && inputs.r2-access-key-id != '' && inputs.r2-secret-access-key != ''
       shell: pwsh
       env:
         R2_ACCOUNT_ID: ${{ inputs.r2-account-id }}
