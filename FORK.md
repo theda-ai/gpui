@@ -1,0 +1,27 @@
+# Fork notes
+
+This is a fork of [zed-industries/gpui](https://github.com/zed-industries/gpui).
+`main` = upstream `main` + the fork commits below. Pin a commit on `main`.
+
+## Fork commits
+
+| commit subject | files |
+| --- | --- |
+| `gpui_apple: present 32BGRA external textures (paint_surface)` | `crates/gpui_platform_apple/src/{metal_renderer.rs,shaders.metal}` |
+| `gpui: move the pointer from the application (Window::warp_mouse)` | `crates/gpui`, `crates/gpui_platform_{linux,macos,windows}` |
+
+Both were carried by the previous fork, `theda-ai/gpui-legacy` (a path-filtered
+copy of the Zed monorepo), and re-applied here on upstream commit `47ef46c7c`
+(the standalone repo's copy of Zed `Add macOS Quick Look to the Project Panel
+(#67202)`), then rebased onto upstream `main` without conflicts.
+
+## Taking a newer upstream
+
+    git remote add upstream https://github.com/zed-industries/gpui
+    git fetch upstream main
+    git checkout -b sync-<date> main
+    git merge upstream/main          # merge commit, never squash
+
+Check that `git diff upstream/main -- crates/` still shows only the fork
+commits above. Test the Metal path on a Mac
+(`cargo test -p gpui_platform_apple --features runtime_shaders`).

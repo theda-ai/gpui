@@ -1,0 +1,29 @@
+gpui (fork)
+
+This product includes software developed by Zed Industries, Inc.:
+
+  gpui — https://github.com/zed-industries/gpui
+  Licensed under the Apache License, Version 2.0.
+
+This repository is a GitHub fork of zed-industries/gpui. Branch `main` is
+upstream `main` plus the commits listed in FORK.md.
+
+Modifications:
+  - A single-plane 32BGRA external-texture present path in the Metal
+    backend, for zero-copy IOSurface/CVPixelBuffer presentation (originally
+    by MGVS, Oleksandr Zhabotynskyi <alexlp@mgvs.org>):
+      crates/gpui_platform_apple/src/metal_renderer.rs
+      crates/gpui_platform_apple/src/shaders.metal
+  - Window::warp_mouse / PlatformWindow::warp_mouse, which moves the
+    pointer from the application (macOS, Windows, X11; test platform
+    records warps):
+      crates/gpui/src/platform.rs
+      crates/gpui/src/platform/test/window.rs
+      crates/gpui/src/window.rs
+      crates/gpui_platform_linux/src/linux/x11/window.rs
+      crates/gpui_platform_macos/src/window.rs
+      crates/gpui_platform_windows/src/window.rs
+  - NOTICE and FORK.md.
+
+The original Apache-2.0 license and notices are retained in each crate's
+LICENSE-APACHE file, as required by Apache License 2.0 Section 4.
