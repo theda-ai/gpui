@@ -30,9 +30,6 @@ jobs:
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
     steps:
-      - &harden_linux
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
-        with: { egress-policy: audit }
       - &checkout
         name: Check out repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -92,7 +89,6 @@ jobs:
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
     steps:
-      - *harden_linux
       - *checkout
       - *setup
       - *linux_deps
@@ -141,7 +137,6 @@ jobs:
     runs-on: namespace-profile-16x32-ubuntu-2204
     timeout-minutes: 60
     steps:
-      - *harden_linux
       - *checkout
       - *setup
       - *linux_deps
@@ -157,7 +152,6 @@ jobs:
     runs-on: namespace-profile-8x16-ubuntu-2204;overrides.cache-tag=gpui-examples
     timeout-minutes: 60
     steps:
-      - *harden_linux
       - *checkout
       - *setup
       - *linux_deps
@@ -175,7 +169,6 @@ jobs:
       matrix:
         backend: [x11, wayland]
     steps:
-      - *harden_linux
       - *checkout
       - *setup
       - *linux_deps
