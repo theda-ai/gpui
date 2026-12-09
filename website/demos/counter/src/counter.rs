@@ -1,4 +1,4 @@
-use gpui::{Context, IntoElement, Window, WindowAppearance, div, prelude::*, px, rgb};
+use gpui::{Window, WindowAppearance, div, prelude::*, px, rgb};
 
 #[derive(Default)]
 pub struct Counter {

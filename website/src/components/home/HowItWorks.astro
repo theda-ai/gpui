@@ -6,7 +6,9 @@ import CodeExample from "./CodeExample.astro";
 import CodePanel from "./CodePanel.astro";
 import ContentWidth from "./ContentWidth.astro";
 
-const viewRust = `struct Counter {
+const viewRust = `use gpui::{Window, div, prelude::*};
+
+struct Counter {
     count: usize,
 }
 

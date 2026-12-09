@@ -70,6 +70,7 @@
   --spacing-page-gutter: clamp(1rem, 4vw, 3.5rem);
   --container-reading: 37rem;
   --container-feature: 65rem;
+  --container-showcase: 72rem;
   --font-heading: "IBM Plex Serif", ui-serif, Georgia, serif;
   --font-prose: "iA Writer Quattro S", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Lilex", ui-monospace, monospace;

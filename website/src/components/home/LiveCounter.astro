@@ -1,10 +1,14 @@
 ---
 import CounterPreview from "./CounterPreview.astro";
-import ContentWidth from "./ContentWidth.astro";
 ---
 
-<section aria-label="Live counter example">
-  <ContentWidth wide class="pb-8 sm:px-12 sm:pb-12">
+<section
+  aria-label="Live counter example"
+  class="bg-neutral-100 dark:bg-[color-mix(in_oklab,var(--color-neutral-900)_70%,var(--color-neutral-950))]"
+>
+  <div
+    class="mx-auto w-[calc(100%-2*var(--spacing-page-gutter))] max-w-showcase pb-6 sm:pb-8"
+  >
     <CounterPreview />
-  </ContentWidth>
+  </div>
 </section>
