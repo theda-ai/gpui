@@ -137,10 +137,10 @@ jobs:
   wasm:
     if: inputs.web
     name: Stable Wasm and threaded Chromium
-    runs-on: namespace-profile-8x16-ubuntu-2204
+    # Jobs on one runner profile share a cache volume, and the job that
+    # finishes last replaces it. A cache tag gives this build its own volume.
+    runs-on: namespace-profile-8x16-ubuntu-2204;overrides.cache-tag=gpui-wasm
     timeout-minutes: 50
-    env:
-      CARGO_BUILD_JOBS: '2'
     steps:
       - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
         with: { egress-policy: audit }
@@ -149,6 +149,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/ci-setup
         with: *cache
+      # The gallery is its own workspace, so its build is outside ./target.
+      - name: Cache the gallery build and Trunk's tools
+        uses: namespacelabs/nscloud-cache-action@a90bb5d4b27522ce881c6e98eebd7d7e6d1653f9
+        with:
+          path: |
+            crates/gpui_web/examples/hello_web/target
+            ~/.cache/trunk
       - name: Check single-threaded Wasm on the workspace toolchain
         run: |
           rustup target add wasm32-unknown-unknown
@@ -183,7 +190,7 @@ jobs:
           ./chrome-linux64/chrome --version
           echo "$tools" >> "$GITHUB_PATH"
           echo "CHROME_BINARY=$tools/chrome-linux64/chrome" >> "$GITHUB_ENV"
-      - name: Check atomic Wasm and run browser tests
+      - name: Build atomic Wasm and run browser tests
         run: bash .github/scripts/web-browser-smoke.sh
       - name: Upload browser diagnostics
         if: failure()

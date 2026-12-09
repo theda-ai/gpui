@@ -10,3 +10,5 @@ self-hosted-runner:
     - namespace-profile-16x32-windows-2022-gpui
     # A cache tag moves a job onto its own Namespace cache volume.
     - namespace-profile-*;overrides.cache-tag=gpui-*
+    # A cache tag moves a job onto its own Namespace cache volume.
+    - namespace-profile-*;overrides.cache-tag=gpui-*
