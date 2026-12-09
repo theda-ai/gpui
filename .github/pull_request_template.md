@@ -1,3 +1,5 @@
+<!-- Title: see "Pull request titles" in CONTRIBUTING.md, e.g. `gpui_platform_macos: End IME composition on mouse down`. -->
+
 ## Summary
 
 What problem does this solve, how, and why does this change matter?

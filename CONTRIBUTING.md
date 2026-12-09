@@ -55,6 +55,16 @@ When preparing your PR:
 - **Keep each PR about one thing**, leaving unrelated features and refactoring for another PR.
 - **Sign the [Contributor License Agreement](https://zed.dev/cla)** so that your contribution can be merged.
 
+### Pull request titles
+
+We squash-merge pull requests, so the PR title becomes the commit subject on `main`.
+
+- **When the change has a clear focus, prefix the title with the crate or directory it centers on**, spelled exactly like its directory: `gpui_platform_windows:`, `gpui_macros:`, `sum_tree:` for `crates/`, and `docs:` or `website:` for those directories.
+- **Use the primary crate even when supporting files change alongside it**, such as another crate it calls into, `Cargo.lock`, tests, examples, or `RELEASE_NOTES.md`. For example, `gpui_macros: Route Criterion through gpui's private re-exports` also touched `gpui`.
+- **Use `ci:`** for changes to `.github/`, including workflows, actions, and their scripts.
+- **Leave out the prefix when the change is cross-cutting** and has no single focus, such as a rename across many crates, a dependency bump, or root-level tooling. For example: `` Rename `ZED_` environment variables to `GPUI_` ``, `Drop dependency patches and document them as optional`.
+- **After the prefix, write an imperative, sentence-case description with no trailing period.** Put identifiers, types, and commands in backticks: `` gpui: Count app-level action handlers in `Window::is_action_available` ``.
+
 **Opening a PR does not guarantee a merge.** We may decline a change that doesn't fit GPUI's direction or quality standards, even after you've put work into it. Confirming interest early and following this guide give your PR the best chance.
 
 **Pinging maintainers by username or emailing them does not raise your PR's priority**; it takes time away from review.

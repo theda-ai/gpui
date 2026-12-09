@@ -112,7 +112,10 @@ change didn't cause with evidence.
 
 Follow `CONTRIBUTING.md` and `.github/pull_request_template.md`.
 
-- **Title:** short, in the repo's style, prefixed with the main crate, e.g.
+- **Title:** follow "Pull request titles" in `CONTRIBUTING.md`: prefix with the
+  crate or directory the change centers on (`ci:` for `.github/`), or no prefix
+  for cross-cutting changes, then an imperative, sentence-case description with
+  no trailing period and identifiers in backticks, e.g.
   `gpui_platform_windows: Apply mouse wheel setting changes without restarting`.
 - **Summary:** what problem the change solves, how, and why it matters. Write
   it from the diff and the user's request. If the PR already has a summary,
