@@ -30,6 +30,11 @@ and `docs/`. For what we merge, read [CONTRIBUTING.md](CONTRIBUTING.md).
   the foreground executor.
 - Don't make blocking OS calls on the foreground thread: XPC and notification
   services, modal dialogs, the credential store, and system font refreshes.
+- When code must pick an implementation for every target, write one
+  `cfg_select!` with a `_` arm for the rest, not a run of `#[cfg]` blocks
+  closed by a hand-written `not(any(...))`. `cfg_select!` takes the first
+  matching arm, so adding a platform can't leave a target matching two blocks
+  or none.
 - Backends differ in which callbacks fire and when (for example, Wayland does
   not send a resize callback for every configure). Check each backend instead
   of assuming another backend's ordering.
