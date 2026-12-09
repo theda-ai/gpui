@@ -1,0 +1,28 @@
+name: Deploy latest docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-latest-docs
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Skip until the Cloudflare Pages project is configured.
+    if: github.repository == 'zed-industries/gpui' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/build-docs
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@da0e0dfe58b7a431659754fdf3f186c529afbe65
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy target/docs-site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main

@@ -1,3 +1,5 @@
 target/
 .DS_Store
 .env
+/docs/book/
+/docs/docs_preprocessor/target/

@@ -1,0 +1,42 @@
+name: Check docs
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "crates/**"
+      - "Cargo.*"
+      - "rust-toolchain.toml"
+      - ".github/workflows/check_docs.yml"
+      - ".github/workflows/deploy_docs.yml"
+      - ".github/actions/build-docs/**"
+
+permissions:
+  contents: read
+
+jobs:
+  book:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Test docs metadata tooling
+        run: cargo test --manifest-path docs/docs_preprocessor/Cargo.toml --locked
+      - uses: ./.github/actions/build-docs
+      - name: Check formatting
+        working-directory: docs
+        run: npx --yes prettier@3.5.0 --check src/
+
+  testing-guide:
+    # native.yml builds every example but doesn't run example tests. The
+    # Testing chapter quotes these tests, so make sure they still pass.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/linux-deps
+      - name: Run the testing guide example
+        run: cargo test --locked -p gpui --example testing --features test-support
