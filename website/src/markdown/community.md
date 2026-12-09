@@ -18,7 +18,7 @@ Report bugs in the [GPUI issue tracker](https://github.com/zed-industries/gpui/i
 
 ## Find and share projects {#projects}
 
-Browse apps, libraries, and [add your own](https://github.com/zed-industries/awesome-gpui/edit/main/README.md), in [awesome-gpui](https://github.com/zed-industries/awesome-gpui). If you’re using GPUI in production, tell us how it’s going at [hi@zed.dev](mailto:hi@zed.dev).
+Browse apps and libraries in [awesome-gpui](https://github.com/zed-industries/awesome-gpui), or [add your own](https://github.com/zed-industries/awesome-gpui/blob/main/CONTRIBUTING.md). If you’re using GPUI in production, tell us how it’s going at [hi@zed.dev](mailto:hi@zed.dev).
 
 ## Talks and podcasts {#talks-title}
 
