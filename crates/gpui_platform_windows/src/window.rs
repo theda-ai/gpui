@@ -729,7 +729,7 @@ impl PlatformWindow for WindowsWindow {
             y: (f32::from(position.y) * scale_factor).round() as i32,
         };
         unsafe {
-            if !ClientToScreen(self.0.hwnd, &mut point).as_bool() {
+            if !ClientToScreen(self.inner.hwnd, &mut point).as_bool() {
                 return false;
             }
             SetCursorPos(point.x, point.y)
