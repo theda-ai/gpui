@@ -5,13 +5,14 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
-    NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
-    bounds_tree::BoundsTree,
+    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, DevicePixels, Edges,
+    HitboxId, Hsla, NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size,
+    TimedTransformation, bounds_tree::BoundsTree,
 };
 use smallvec::SmallVec;
 use std::{
-    collections::VecDeque, fmt::Debug, iter::Peekable, ops::Range, rc::Rc, slice, time::Duration,
+    any::Any, collections::VecDeque, fmt::Debug, iter::Peekable, ops::Range, rc::Rc, slice,
+    time::Duration,
 };
 
 #[expect(missing_docs)]
@@ -1172,6 +1173,54 @@ pub struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    pub texture: ExternalTexture,
+}
+
+/// A texture the application drew itself, on the graphics device of the window that
+/// shows it (see [`Window::graphics_device`](crate::Window::graphics_device)).
+///
+/// GPUI does not know the graphics API, so the renderer crate makes these: with
+/// `gpui_renderer_wgpu`, its `external_texture`. A renderer skips a
+/// texture that isn't its own, such as one made before a lost device was replaced.
+/// Clones are the same texture.
+#[derive(Clone)]
+pub struct ExternalTexture {
+    size: Size<DevicePixels>,
+    handle: Rc<dyn Any>,
+}
+
+impl ExternalTexture {
+    /// Wraps a renderer's own handle to a texture of `size`. For renderer crates.
+    pub fn new(size: Size<DevicePixels>, handle: Rc<dyn Any>) -> Self {
+        Self { size, handle }
+    }
+
+    /// The size of the texture.
+    pub fn size(&self) -> Size<DevicePixels> {
+        self.size
+    }
+
+    /// The renderer's handle, if it is a `T`. For renderer crates.
+    pub fn handle<T: 'static>(&self) -> Option<&T> {
+        self.handle.downcast_ref()
+    }
+}
+
+impl PartialEq for ExternalTexture {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.handle, &other.handle)
+    }
+}
+
+impl Eq for ExternalTexture {}
+
+impl std::fmt::Debug for ExternalTexture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExternalTexture")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
 }
 
 impl From<PaintSurface> for Primitive {

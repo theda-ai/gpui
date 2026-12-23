@@ -6063,6 +6063,31 @@ impl Window {
         });
     }
 
+    /// Paint a texture the application drew on this window's graphics device
+    /// ([`graphics_device`](Self::graphics_device)) into the scene for the next frame at
+    /// the current z-index. It is stretched over `bounds`, and sampled when the frame is
+    /// drawn, so work the application submitted before then shows. Its colors are
+    /// premultiplied by their alpha.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    pub fn paint_external_texture(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        texture: crate::ExternalTexture,
+    ) {
+        self.invalidator.debug_assert_paint();
+
+        let bounds = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        self.next_frame.scene.insert_primitive(crate::PaintSurface {
+            order: 0,
+            bounds,
+            content_mask,
+            texture,
+        });
+    }
+
     /// Removes an image from the sprite atlas.
     pub fn drop_image(&mut self, data: Arc<RenderImage>) -> Result<()> {
         self.image_atlas_cache.request_drop(
@@ -7972,6 +7997,21 @@ impl Window {
     /// Currently returns None on Mac and Windows.
     pub fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.platform_window.gpu_specs()
+    }
+
+    /// The graphics device this window is drawn on, for an application that draws into
+    /// textures of its own and shows them with
+    /// [`paint_external_texture`](Self::paint_external_texture) without a copy.
+    ///
+    /// `T` is the renderer crate's type: `gpui_renderer_wgpu::WgpuWindowDevice` on Linux
+    /// and in the browser. `None` where the window is drawn by another renderer (macOS
+    /// and Windows), and while a lost device is being replaced. Ask in every frame: after
+    /// a loss the window gets a new device, and textures of the old one are not shown.
+    pub fn graphics_device<T: Clone + 'static>(&self) -> Option<T> {
+        self.platform_window
+            .graphics_device()?
+            .downcast_ref::<T>()
+            .cloned()
     }
 
     /// Perform titlebar double-click action.

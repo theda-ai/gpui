@@ -23,7 +23,19 @@ Modifications:
       crates/gpui_platform_linux/src/linux/x11/window.rs
       crates/gpui_platform_macos/src/window.rs
       crates/gpui_platform_windows/src/window.rs
-  - NOTICE and FORK.md.
+  - Window::graphics_device and Window::paint_external_texture, which show
+    a texture the application drew on the window's own device, in the wgpu
+    renderer (Linux, web):
+      crates/gpui/src/elements/surface.rs
+      crates/gpui/src/platform.rs
+      crates/gpui/src/scene.rs
+      crates/gpui/src/window.rs
+      crates/gpui_platform_linux/src/linux/wayland/window.rs
+      crates/gpui_platform_linux/src/linux/x11/window.rs
+      crates/gpui_platform_web/src/window.rs
+      crates/gpui_renderer_wgpu/src/{gpui_renderer_wgpu,wgpu_context,wgpu_renderer}.rs
+      crates/gpui_renderer_wgpu/src/shaders.wgsl
+  - NOTICE, FORK.md and RELEASE_NOTES.md.
 
 The original Apache-2.0 license and notices are retained in each crate's
 LICENSE-APACHE file, as required by Apache License 2.0 Section 4.

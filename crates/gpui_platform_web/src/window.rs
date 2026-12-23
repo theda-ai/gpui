@@ -1033,6 +1033,10 @@ impl PlatformWindow for WebWindow {
         self.inner.state.borrow().renderer.gpu_specs()
     }
 
+    fn graphics_device(&self) -> Option<Rc<dyn std::any::Any>> {
+        Some(Rc::new(self.inner.state.borrow().renderer.window_device()?))
+    }
+
     fn update_ime_position(&self, _bounds: Bounds<Pixels>) {}
 
     fn request_decorations(&self, _decorations: WindowDecorations) {}
