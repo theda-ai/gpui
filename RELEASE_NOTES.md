@@ -46,6 +46,8 @@ renames **Unreleased** to the version and date, and starts a new empty
 
 - gpui: `Window::graphics_device` returns the device a window is drawn on, and `Window::paint_external_texture` (or a `surface` element) shows a texture the application drew on it without a copy. Linux and web, with `gpui_renderer_wgpu::WgpuWindowDevice`. macOS keeps `Window::paint_surface`; Windows has neither.
 
+- gpui: `Window::paint_backdrop_blur` blurs and saturates what the window shows behind a rounded rectangle, for frosted glass. Linux, web, macOS and iOS; on Windows it paints nothing.
+
 ### Changed
 
 - gpui_platform_linux: No longer depends on `smol`, and `gpui`'s `hot-reload` feature uses `async-io` directly instead of `smol`. The Linux sleep and wake listener now runs on GPUI's background executor instead of smol's global executor. ([#297](https://github.com/zed-industries/gpui/pull/297))

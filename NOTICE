@@ -35,6 +35,14 @@ Modifications:
       crates/gpui_platform_web/src/window.rs
       crates/gpui_renderer_wgpu/src/{gpui_renderer_wgpu,wgpu_context,wgpu_renderer}.rs
       crates/gpui_renderer_wgpu/src/shaders.wgsl
+  - Window::paint_backdrop_blur, which blurs what a window shows behind an
+    element, in the wgpu renderer (Linux, web) and the Metal renderer:
+      crates/gpui/src/{bounds_tree,scene,window}.rs
+      crates/gpui_platform_apple/build.rs
+      crates/gpui_platform_apple/src/metal_renderer.rs
+      crates/gpui_platform_apple/src/backdrop_blurs.metal
+      crates/gpui_renderer_d3d11/src/directx_renderer.rs
+      crates/gpui_renderer_wgpu/src/{shaders.wgsl,wgpu_renderer.rs}
   - NOTICE, FORK.md and RELEASE_NOTES.md.
 
 The original Apache-2.0 license and notices are retained in each crate's

@@ -15,7 +15,11 @@ fn main() {
 
 fn write_placeholder_shaders() {
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set"));
-    for name in ["shaders.metallib", "stitched_shaders.metal"] {
+    for name in [
+        "shaders.metallib",
+        "stitched_shaders.metal",
+        "stitched_backdrop_blurs.metal",
+    ] {
         let path = out_dir.join(name);
         std::fs::write(&path, [])
             .unwrap_or_else(|error| panic!("failed to write {}: {error}", path.display()));
@@ -36,8 +40,18 @@ mod apple_build {
     pub fn run() {
         let header_path = generate_shader_bindings();
 
+        // Compiled at runtime whatever the features are, when first needed.
+        emit_stitched_shaders(
+            &header_path,
+            &["./src/shaders.metal", "./src/backdrop_blurs.metal"],
+            "stitched_backdrop_blurs.metal",
+        );
         #[cfg(feature = "runtime_shaders")]
-        emit_stitched_shaders(&header_path);
+        emit_stitched_shaders(
+            &header_path,
+            &["./src/shaders.metal"],
+            "stitched_shaders.metal",
+        );
         #[cfg(not(feature = "runtime_shaders"))]
         compile_metal_shaders(&header_path);
     }
@@ -80,6 +94,8 @@ mod apple_build {
             "PolychromeSprite".into(),
             "SurfaceInputIndex".into(),
             "SurfaceBounds".into(),
+            "BackdropInputIndex".into(),
+            "BackdropParams".into(),
             "TransformationMatrix".into(),
         ]);
         config.no_includes = true;
@@ -151,23 +167,17 @@ mod apple_build {
             .to_path_buf()
     }
 
-    /// To enable runtime compilation, we need to "stitch" the shaders file with the generated header
-    /// so that it is self-contained.
-    #[cfg(feature = "runtime_shaders")]
-    fn emit_stitched_shaders(header_path: &Path) {
-        fn stitch_header(header: &Path, shader_path: &Path) -> std::io::Result<PathBuf> {
-            let header_contents = std::fs::read_to_string(header)?;
-            let shader_contents = std::fs::read_to_string(shader_path)?;
-            let stitched_contents = format!("{header_contents}\n{shader_contents}");
-            let out_path =
-                PathBuf::from(env::var("OUT_DIR").unwrap()).join("stitched_shaders.metal");
-            std::fs::write(&out_path, stitched_contents)?;
-            Ok(out_path)
+    /// To enable runtime compilation, we need to "stitch" the shader files with the generated header
+    /// so that they are self-contained.
+    fn emit_stitched_shaders(header_path: &Path, shader_paths: &[&str], out_name: &str) {
+        let mut stitched_contents = std::fs::read_to_string(header_path).unwrap();
+        for shader_path in shader_paths {
+            stitched_contents.push('\n');
+            stitched_contents.push_str(&std::fs::read_to_string(shader_path).unwrap());
+            println!("cargo:rerun-if-changed={shader_path}");
         }
-        let shader_source_path = "./src/shaders.metal";
-        let shader_path = PathBuf::from(shader_source_path);
-        stitch_header(header_path, &shader_path).unwrap();
-        println!("cargo:rerun-if-changed={shader_source_path}");
+        let out_path = PathBuf::from(env::var("OUT_DIR").unwrap()).join(out_name);
+        std::fs::write(out_path, stitched_contents).unwrap();
     }
 
     #[cfg(not(feature = "runtime_shaders"))]
