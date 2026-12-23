@@ -9,8 +9,9 @@ This is a fork of [zed-industries/gpui](https://github.com/zed-industries/gpui).
 | --- | --- |
 | `gpui_apple: present 32BGRA external textures (paint_surface)` | `crates/gpui_platform_apple/src/{metal_renderer.rs,shaders.metal}` |
 | `gpui: move the pointer from the application (Window::warp_mouse)` | `crates/gpui`, `crates/gpui_platform_{linux,macos,windows}` |
+| `gpui: paint textures the application drew on the window's device (wgpu)` | `crates/gpui`, `crates/gpui_renderer_wgpu`, `crates/gpui_platform_{linux,web}` |
 
-Both were carried by the previous fork, `theda-ai/gpui-legacy` (a path-filtered
+The first two were carried by the previous fork, `theda-ai/gpui-legacy` (a path-filtered
 copy of the Zed monorepo), and re-applied here on upstream commit `47ef46c7c`
 (the standalone repo's copy of Zed `Add macOS Quick Look to the Project Panel
 (#67202)`), then rebased onto upstream `main` without conflicts.

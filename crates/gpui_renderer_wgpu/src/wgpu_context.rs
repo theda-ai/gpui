@@ -463,9 +463,12 @@ impl WgpuContext {
         } else {
             wgpu::Limits::downlevel_defaults()
         };
-        let required_limits = base_limits
+        let mut required_limits = base_limits
             .using_resolution(adapter.limits())
             .using_alignment(adapter.limits());
+        // For an application that draws on this device (`WgpuWindowDevice`): its data may
+        // need more than the 256 MiB default. GPUI's own buffers have their own limit.
+        required_limits.max_buffer_size = adapter.limits().max_buffer_size;
 
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {

@@ -2,8 +2,9 @@ use crate::{CompositorGpuHint, DeviceErrorState, WgpuAtlas, WgpuContext};
 use anyhow::{Context as _, Result};
 use bytemuck::{Pod, Zeroable};
 use gpui::{
-    AtlasTextureId, Bounds, DevicePixels, GpuSpecs, PaintedPath, PrimitiveBatch, ScaledPixels,
-    Scene, Size, get_gamma_correction_ratios, quad_depth, quad_depth_scale,
+    AtlasTextureId, Bounds, DevicePixels, ExternalTexture, GpuSpecs, PaintSurface, PaintedPath,
+    PrimitiveBatch, ScaledPixels, Scene, Size, get_gamma_correction_ratios, quad_depth,
+    quad_depth_scale,
 };
 use gpui_util::collections::FxHashMap;
 use log::warn;
@@ -122,6 +123,44 @@ pub struct WgpuSurfaceConfig {
     pub preferred_present_mode: Option<wgpu::PresentMode>,
 }
 
+/// The graphics device a window is drawn on, from `Window::graphics_device`. An
+/// application that draws on it itself can show what it drew without a copy, see
+/// [`external_texture`].
+///
+/// Equal while it is the same device. The device is shared with every window: an error
+/// raised on it outside an error scope counts as a failure of the window's frame.
+#[derive(Clone, Debug)]
+pub struct WgpuWindowDevice {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
+    pub adapter_info: wgpu::AdapterInfo,
+}
+
+impl PartialEq for WgpuWindowDevice {
+    fn eq(&self, other: &Self) -> bool {
+        self.device == other.device
+    }
+}
+
+/// `view` as `Window::paint_external_texture` paints it: a whole 2D texture of `device`,
+/// a window's [`WgpuWindowDevice`], that shaders can sample
+/// (`TextureUsages::TEXTURE_BINDING`).
+pub fn external_texture(device: &wgpu::Device, view: wgpu::TextureView) -> ExternalTexture {
+    let size = Size {
+        width: DevicePixels(view.texture().width() as i32),
+        height: DevicePixels(view.texture().height() as i32),
+    };
+    let device = device.clone();
+    ExternalTexture::new(size, Rc::new(WgpuExternalTexture { device, view }))
+}
+
+/// What a wgpu renderer keeps in an [`ExternalTexture`].
+#[cfg_attr(any(target_os = "macos", target_os = "ios"), allow(dead_code))]
+struct WgpuExternalTexture {
+    device: wgpu::Device,
+    view: wgpu::TextureView,
+}
+
 struct WgpuPipelines {
     quads: wgpu::RenderPipeline,
     opaque_quads: wgpu::RenderPipeline,
@@ -131,7 +170,6 @@ struct WgpuPipelines {
     mono_sprites: wgpu::RenderPipeline,
     subpixel_sprites: Option<wgpu::RenderPipeline>,
     poly_sprites: wgpu::RenderPipeline,
-    #[allow(dead_code)]
     surfaces: wgpu::RenderPipeline,
     premultiplied_alpha: bool,
 }
@@ -660,16 +698,6 @@ impl WgpuRendererCore {
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
@@ -978,7 +1006,10 @@ impl WgpuRendererCore {
             &layouts.surfaces,
             None,
             wgpu::PrimitiveTopology::TriangleStrip,
-            &[Some(color_target)],
+            &[Some(wgpu::ColorTargetState {
+                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                ..color_target
+            })],
             false,
             &shader_module,
         );
@@ -1081,6 +1112,11 @@ impl WgpuRenderer {
             driver_name: adapter_info.driver.clone(),
             driver_info: adapter_info.driver_info.clone(),
         })
+    }
+
+    /// The device this window is drawn on; `None` while its GPU resources are released.
+    pub fn window_device(&self) -> Option<WgpuWindowDevice> {
+        self.core().map(WgpuRendererCore::window_device)
     }
 
     pub fn max_texture_size(&self) -> u32 {
@@ -1310,6 +1346,14 @@ impl WgpuRendererCore {
         }
     }
 
+    fn window_device(&self) -> WgpuWindowDevice {
+        WgpuWindowDevice {
+            device: self.resources.device.as_ref().clone(),
+            queue: self.resources.queue.as_ref().clone(),
+            adapter_info: self.adapter_info.clone(),
+        }
+    }
+
     fn resources(&self) -> &WgpuResources {
         &self.resources
     }
@@ -1413,6 +1457,7 @@ impl WgpuRendererCore {
             bytemuck::bytes_of(&globals),
         );
         self.prepare_texture_bind_groups(scene);
+        let surface_bind_groups = self.surface_bind_groups(&scene.surfaces);
         self.ensure_depth_texture(size);
         let depth_view = &self
             .depth_texture
@@ -1557,9 +1602,14 @@ impl WgpuRendererCore {
                             &mut pass,
                         )?;
                     }
-                    // Surfaces are macOS-only for video playback and are not
-                    // implemented by the WGPU renderer.
-                    PrimitiveBatch::Surfaces(_surfaces) => {}
+                    PrimitiveBatch::Surfaces(range) => {
+                        let surfaces = &surface_bind_groups[range];
+                        pass.set_pipeline(&self.resources().pipelines.surfaces);
+                        for bind_group in surfaces.iter().flatten() {
+                            pass.set_bind_group(1, bind_group, &[]);
+                            pass.draw(0..4, 0..1);
+                        }
+                    }
                     // Native views are only composited by the Metal renderer.
                     PrimitiveBatch::NativeViews(_) => {}
                 }
@@ -1719,6 +1769,63 @@ impl WgpuRendererCore {
                 },
             );
         }
+    }
+
+    /// One bind group per surface; `None` for one this renderer cannot show.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    fn surface_bind_groups(&self, surfaces: &[PaintSurface]) -> Vec<Option<wgpu::BindGroup>> {
+        // Surfaces are CoreVideo buffers here, which only the Metal renderer draws.
+        vec![None; surfaces.len()]
+    }
+
+    /// One bind group per surface; `None` for one this renderer cannot show.
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    fn surface_bind_groups(&self, surfaces: &[PaintSurface]) -> Vec<Option<wgpu::BindGroup>> {
+        let resources = self.resources();
+        let bind_group = |surface: &PaintSurface| {
+            let texture = surface.texture.handle::<WgpuExternalTexture>()?;
+            // Binding a texture of another device is an error of the whole frame. One
+            // from before a device loss stays in the scene until its view paints again.
+            if texture.device != *resources.device {
+                return None;
+            }
+            let params = SurfaceParams {
+                bounds: surface.bounds.into(),
+                content_mask: surface.content_mask.bounds.into(),
+            };
+            let buffer = resources.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("surface_params"),
+                size: std::mem::size_of::<SurfaceParams>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            resources
+                .queue
+                .write_buffer(&buffer, 0, bytemuck::bytes_of(&params));
+            Some(
+                resources
+                    .device
+                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("surface_bind_group"),
+                        layout: &resources.bind_group_layouts.surfaces,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(&texture.view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::Sampler(&resources.atlas_sampler),
+                            },
+                        ],
+                    }),
+            )
+        };
+        surfaces.iter().map(bind_group).collect()
     }
 
     fn draw_instances(
@@ -2940,6 +3047,132 @@ mod tests {
         assert_pixel(&image, 24, 16, RED);
         assert_pixel(&image, 40, 16, BLUE);
         assert_pixel(&image, 56, 16, BLUE);
+        Ok(())
+    }
+
+    /// A 2x1 texture of `device`: `left`, then `right`.
+    #[cfg(target_os = "linux")]
+    fn two_pixel_texture(
+        device: &WgpuWindowDevice,
+        left: [u8; 4],
+        right: [u8; 4],
+    ) -> ExternalTexture {
+        let size = wgpu::Extent3d {
+            width: 2,
+            height: 1,
+            depth_or_array_layers: 1,
+        };
+        let texture = device.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("external"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        device.queue.write_texture(
+            texture.as_image_copy(),
+            &[left, right].concat(),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(8),
+                rows_per_image: None,
+            },
+            size,
+        );
+        external_texture(
+            &device.device,
+            texture.create_view(&wgpu::TextureViewDescriptor::default()),
+        )
+    }
+
+    #[cfg(target_os = "linux")]
+    fn surface(bounds: [f32; 4], mask: [f32; 4], texture: ExternalTexture) -> PaintSurface {
+        let quad = |[x, y, width, height]: [f32; 4]| solid_quad(x, y, width, height, gpui::red());
+        PaintSurface {
+            order: 0,
+            bounds: quad(bounds).bounds,
+            content_mask: quad(mask).content_mask,
+            texture,
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn external_texture_is_stretched_clipped_and_ordered_with_quads() -> anyhow::Result<()> {
+        let mut renderer = WgpuHeadlessRenderer::new()?;
+        let green = [0, 255, 0, 255];
+        let texture = two_pixel_texture(&renderer.core.window_device(), RED, green);
+        assert_eq!(texture.size(), device_size(2, 1));
+
+        let mut scene = Scene::default();
+        scene.insert_primitive(solid_quad(0.0, 0.0, 64.0, 32.0, gpui::blue()));
+        // The mask cuts off the left 8 and the bottom 8 pixels.
+        scene.insert_primitive(surface(
+            [0.0, 0.0, 64.0, 32.0],
+            [8.0, 0.0, 56.0, 24.0],
+            texture,
+        ));
+        scene.insert_primitive(solid_quad(56.0, 0.0, 8.0, 32.0, gpui::black()));
+        scene.finish();
+
+        let image = renderer.render_scene_to_image(&scene, device_size(64, 32))?;
+        assert_pixel(&image, 4, 12, BLUE);
+        assert_pixel(&image, 12, 12, RED);
+        assert_pixel(&image, 52, 12, green);
+        assert_pixel(&image, 24, 28, BLUE);
+        assert_pixel(&image, 60, 12, BLACK);
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn external_texture_is_blended_as_premultiplied() -> anyhow::Result<()> {
+        let mut renderer = WgpuHeadlessRenderer::new()?;
+        let half_red = [128, 0, 0, 128];
+        let texture = two_pixel_texture(&renderer.core.window_device(), half_red, half_red);
+
+        let mut scene = Scene::default();
+        scene.insert_primitive(solid_quad(0.0, 0.0, 32.0, 32.0, gpui::blue()));
+        let whole = [0.0, 0.0, 32.0, 32.0];
+        scene.insert_primitive(surface(whole, whole, texture));
+        scene.finish();
+
+        let image = renderer.render_scene_to_image(&scene, device_size(32, 32))?;
+        assert_pixel(&image, 16, 16, [128, 0, 127, 255]);
+        Ok(())
+    }
+
+    /// After a lost device is replaced, a scene can still hold textures of the old one.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn external_texture_of_another_device_is_skipped() -> anyhow::Result<()> {
+        let mut renderer = WgpuHeadlessRenderer::new()?;
+        let instance = WgpuContext::instance(None);
+        let adapter = gpui::block_on(instance.request_adapter(&Default::default()))?;
+        let (device, queue) = gpui::block_on(adapter.request_device(&Default::default()))?;
+        let other = WgpuWindowDevice {
+            device,
+            queue,
+            adapter_info: adapter.get_info(),
+        };
+        assert!(renderer.core.window_device() != other);
+        let foreign = two_pixel_texture(&other, RED, RED);
+        let own = two_pixel_texture(&renderer.core.window_device(), RED, RED);
+
+        let mut scene = Scene::default();
+        scene.insert_primitive(solid_quad(0.0, 0.0, 64.0, 32.0, gpui::blue()));
+        let [left, right] = [[0.0, 0.0, 32.0, 32.0], [32.0, 0.0, 32.0, 32.0]];
+        scene.insert_primitive(surface(left, left, foreign));
+        scene.insert_primitive(surface(right, right, own));
+        scene.finish();
+
+        let image = renderer.render_scene_to_image(&scene, device_size(64, 32))?;
+        assert_pixel(&image, 16, 16, BLUE);
+        assert_pixel(&image, 48, 16, RED);
         Ok(())
     }
 
