@@ -6088,6 +6088,45 @@ impl Window {
         });
     }
 
+    /// Paint what is already painted beneath `bounds`, blurred, into the scene for the
+    /// next frame at the current z-index: the ground of a frosted glass surface, whose
+    /// tint, border and content are painted over it.
+    ///
+    /// `blur_radius` is the standard deviation of the blur, as in the CSS `blur()`
+    /// filter, and `saturation` multiplies how saturated the blurred colors are. The blur
+    /// also reads what lies around `bounds`, within three times its radius.
+    ///
+    /// The frame is drawn in two parts around a blur, or around several that don't
+    /// overlap, so stacking them costs more than placing them side by side. Views of the
+    /// platform (`NativeView`) and what is behind a transparent window don't show in it.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_backdrop_blur(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        blur_radius: Pixels,
+        saturation: f32,
+    ) {
+        self.invalidator.debug_assert_paint();
+
+        let scale_factor = self.scale_factor();
+        let bounds = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        let opacity = self.element_opacity();
+        self.next_frame
+            .scene
+            .insert_primitive(crate::PaintBackdropBlur {
+                order: 0,
+                bounds,
+                content_mask,
+                corner_radii: corner_radii.scale(scale_factor),
+                blur_radius: blur_radius.scale(scale_factor),
+                saturation,
+                opacity,
+            });
+    }
+
     /// Removes an image from the sprite atlas.
     pub fn drop_image(&mut self, data: Arc<RenderImage>) -> Result<()> {
         self.image_atlas_cache.request_drop(

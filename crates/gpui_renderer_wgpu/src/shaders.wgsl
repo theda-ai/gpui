@@ -1493,3 +1493,90 @@ fn fs_surface(input: SurfaceVarying) -> @location(0) vec4<f32> {
     // Premultiplied, and so is the pipeline's blending whatever the window's alpha mode.
     return textureSampleLevel(t_surface, s_surface, input.texture_position, 0.0);
 }
+
+// --- backdrop blurs --- //
+
+struct BackdropParams {
+    bounds: Bounds,
+    content_mask: Bounds,
+    corner_radii: vec4<f32>,
+    // The part of the frame that is blurred. The shrunken textures cover it exactly.
+    source: Bounds,
+    frame_size: vec2<f32>,
+    direction: vec2<f32>,
+    scale: f32,
+    sigma: f32,
+    saturation: f32,
+    opacity: f32,
+}
+
+@group(1) @binding(0) var<uniform> backdrop: BackdropParams;
+@group(1) @binding(1) var t_backdrop: texture_2d<f32>;
+@group(1) @binding(2) var s_backdrop: sampler;
+
+// Covers the whole target.
+@vertex
+fn vs_fill(@builtin(vertex_index) vertex_id: u32) -> @builtin(position) vec4<f32> {
+    let unit_vertex = vec2<f32>(f32(vertex_id & 1u), 0.5 * f32(vertex_id & 2u));
+    return vec4<f32>(unit_vertex * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs_frame_copy(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    return textureLoad(t_backdrop, vec2<i32>(position.xy), 0);
+}
+
+// Averages the `scale` by `scale` pixels of the frame that one pixel stands for. A sample
+// between four pixels is their average already.
+@fragment
+fn fs_backdrop_shrink(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let center = backdrop.source.origin + position.xy * backdrop.scale;
+    let count = max(i32(backdrop.scale) / 2, 1);
+    let first = center - f32(count - 1);
+    var sum = vec4<f32>(0.0);
+    for (var y = 0; y < count; y += 1) {
+        for (var x = 0; x < count; x += 1) {
+            let sample_position = first + 2.0 * vec2<f32>(f32(x), f32(y));
+            sum += textureSampleLevel(t_backdrop, s_backdrop, sample_position / backdrop.frame_size, 0.0);
+        }
+    }
+    return sum / f32(count * count);
+}
+
+// One axis of a Gaussian blur.
+@fragment
+fn fs_backdrop_blur(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let size = backdrop.source.size / backdrop.scale;
+    let radius = i32(ceil(3.0 * backdrop.sigma));
+    let falloff = -0.5 / max(backdrop.sigma * backdrop.sigma, 0.0001);
+    var sum = vec4<f32>(0.0);
+    var total = 0.0;
+    for (var i = -radius; i <= radius; i += 1) {
+        let offset = f32(i);
+        let weight = exp(falloff * offset * offset);
+        let sample_position = position.xy + offset * backdrop.direction;
+        sum += weight * textureSampleLevel(t_backdrop, s_backdrop, sample_position / size, 0.0);
+        total += weight;
+    }
+    return sum / total;
+}
+
+@vertex
+fn vs_backdrop(@builtin(vertex_index) vertex_id: u32) -> @builtin(position) vec4<f32> {
+    let unit_vertex = vec2<f32>(f32(vertex_id & 1u), 0.5 * f32(vertex_id & 2u));
+    let clipped = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask);
+    return to_device_position_impl(clipped.position);
+}
+
+@fragment
+fn fs_backdrop(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let texture_position = (position.xy - backdrop.source.origin) / backdrop.source.size;
+    let color = textureSampleLevel(t_backdrop, s_backdrop, texture_position, 0.0).rgb;
+    // The luminance weights of the CSS `saturate()` filter.
+    let luminance = dot(color, vec3<f32>(0.213, 0.715, 0.072));
+    let saturated = saturate(mix(vec3<f32>(luminance), color, backdrop.saturation));
+    let radii = Corners(backdrop.corner_radii.x, backdrop.corner_radii.y,
+                        backdrop.corner_radii.z, backdrop.corner_radii.w);
+    let coverage = saturate(0.5 - quad_sdf(position.xy, backdrop.bounds, radii));
+    return blend_color(vec4<f32>(saturated, 1.0), coverage * backdrop.opacity);
+}
