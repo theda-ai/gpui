@@ -4,7 +4,7 @@
 pub use gpui::Platform;
 
 #[cfg(target_family = "wasm")]
-pub use gpui_platform_web::WebBackendPreference;
+pub use gpui_platform_web::{CanvasFontFallback, WebBackendPreference};
 
 use std::rc::Rc;
 
@@ -48,9 +48,11 @@ pub fn application_with_web_backend(backend_preference: WebBackendPreference) ->
 #[cfg(target_family = "wasm")]
 pub fn application_with_workers(
     run_on_worker: gpui_platform_web::RunOnWorker,
+    canvas_font_fallback: CanvasFontFallback,
 ) -> gpui::Application {
     let platform = Rc::new(gpui_platform_web::WebPlatform::new_with_workers(
         run_on_worker,
+        canvas_font_fallback,
     ));
     gpui::Application::with_platform(platform)
 }
