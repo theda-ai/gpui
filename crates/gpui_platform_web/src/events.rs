@@ -11,6 +11,7 @@ use gpui::{
 use wasm_bindgen::prelude::*;
 
 use crate::ime_mirror::ImeMirror;
+use crate::keyboard::shortcut_key;
 use crate::window::WebWindowInner;
 
 pub struct WebEventListeners {
@@ -715,7 +716,7 @@ impl WebWindowInner {
         self.listen_input("keydown", move |event: JsValue| {
             let event: web_sys::KeyboardEvent = event.unchecked_into();
 
-            let modifiers = modifiers_from_keyboard_event(&event, this.is_mac);
+            let modifiers = modifiers_from_keyboard_event(&event);
             let capslock = capslock_from_keyboard_event(&event);
 
             if this.update_modifiers(modifiers, capslock) {
@@ -725,9 +726,19 @@ impl WebWindowInner {
                 }));
             }
 
-            let key = dom_key_to_gpui_key(&event);
+            let key = dom_key_to_gpui_key(&event, this.is_mac);
 
             if is_modifier_only_key(&key) {
+                return;
+            }
+
+            // The letters of a composition belong to the input method, which
+            // delivers its text through the composition events. Safari sends
+            // the last of them after `compositionend`, marked only by its
+            // key code.
+            if is_one_character(&event.key())
+                && (event.is_composing() || event.key_code() == COMPOSITION_KEY_CODE)
+            {
                 return;
             }
 
@@ -794,7 +805,7 @@ impl WebWindowInner {
         self.listen_input("keyup", move |event: JsValue| {
             let event: web_sys::KeyboardEvent = event.unchecked_into();
 
-            let modifiers = modifiers_from_keyboard_event(&event, this.is_mac);
+            let modifiers = modifiers_from_keyboard_event(&event);
             let capslock = capslock_from_keyboard_event(&event);
 
             if this.update_modifiers(modifiers, capslock) {
@@ -804,7 +815,7 @@ impl WebWindowInner {
                 }));
             }
 
-            let key = dom_key_to_gpui_key(&event);
+            let key = dom_key_to_gpui_key(&event, this.is_mac);
 
             if is_modifier_only_key(&key) {
                 return;
@@ -1226,7 +1237,7 @@ impl WebWindowInner {
     }
 }
 
-fn dom_key_to_gpui_key(event: &web_sys::KeyboardEvent) -> String {
+fn dom_key_to_gpui_key(event: &web_sys::KeyboardEvent, is_mac: bool) -> String {
     let key = event.key();
     match key.as_str() {
         "Enter" => "enter".to_string(),
@@ -1257,9 +1268,18 @@ fn dom_key_to_gpui_key(event: &web_sys::KeyboardEvent) -> String {
                     }
                 }
             }
-            other.to_lowercase()
+            let typed_by_option = is_mac && event.alt_key();
+            shortcut_key(other, &event.code(), typed_by_option)
         }
     }
+}
+
+/// The `keyCode` of a key press that an input method handled.
+const COMPOSITION_KEY_CODE: u32 = 229;
+
+/// Whether a DOM `key` value is the character typed rather than a key's name.
+fn is_one_character(key: &str) -> bool {
+    key.chars().count() == 1
 }
 
 fn dom_mouse_button_to_gpui(button: i16) -> MouseButton {
@@ -1273,10 +1293,13 @@ fn dom_mouse_button_to_gpui(button: i16) -> MouseButton {
     }
 }
 
-fn modifiers_from_keyboard_event(event: &web_sys::KeyboardEvent, _is_mac: bool) -> Modifiers {
+fn modifiers_from_keyboard_event(event: &web_sys::KeyboardEvent) -> Modifiers {
+    // Windows reports AltGr as Control and Alt held together. The character it
+    // types is text, not a chord, as the native Windows backend has it.
+    let alt_gr_text = event.get_modifier_state("AltGraph") && is_one_character(&event.key());
     Modifiers {
-        control: event.ctrl_key(),
-        alt: event.alt_key(),
+        control: event.ctrl_key() && !alt_gr_text,
+        alt: event.alt_key() && !alt_gr_text,
         shift: event.shift_key(),
         platform: event.meta_key(),
         function: false,
@@ -1407,7 +1430,7 @@ fn compute_key_char(
 
     let raw_key = event.key();
 
-    if raw_key.len() == 1 {
+    if is_one_character(&raw_key) {
         return Some(raw_key);
     }
 

@@ -163,12 +163,15 @@ impl WebPlatform {
     /// `run_on_worker`. Needs no `multithreaded` feature, only a module built
     /// with shared memory; in a page without it all work runs on the main
     /// thread.
-    pub fn new_with_workers(run_on_worker: RunOnWorker) -> Self {
+    pub fn new_with_workers(
+        run_on_worker: RunOnWorker,
+        canvas_font_fallback: CanvasFontFallback,
+    ) -> Self {
         Self::build(
             false,
             Some(run_on_worker),
             WebBackendPreference::Auto,
-            CanvasFontFallback::default(),
+            canvas_font_fallback,
         )
     }
 
