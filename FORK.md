@@ -12,6 +12,7 @@ This is a fork of [zed-industries/gpui](https://github.com/zed-industries/gpui).
 | `gpui: paint textures the application drew on the window's device (wgpu)` | `crates/gpui`, `crates/gpui_renderer_wgpu`, `crates/gpui_platform_{linux,web}` |
 | `gpui: blur what is behind an element (Window::paint_backdrop_blur)` | `crates/gpui`, `crates/gpui_renderer_{wgpu,d3d11}`, `crates/gpui_platform_apple` |
 | `gpui_platform_web: background work on the application's own workers` | `crates/gpui_platform`, `crates/gpui_platform_web` |
+| `gpui: a cursor style that changes without a redraw (Window::set_live_cursor_style)` | `crates/gpui` |
 
 The first two were carried by the previous fork, `theda-ai/gpui-legacy` (a path-filtered
 copy of the Zed monorepo), and re-applied here on upstream commit `47ef46c7c`

@@ -753,7 +753,9 @@ pub(crate) type AnyMouseListener =
 #[derive(Clone)]
 pub(crate) struct CursorStyleRequest {
     pub(crate) hitbox_id: Option<HitboxId>,
-    pub(crate) style: CursorStyle,
+    /// Shared with the caller of [`Window::set_live_cursor_style`], so read when
+    /// the cursor is resolved, not when the request is painted.
+    pub(crate) style: Rc<Cell<CursorStyle>>,
 }
 
 #[derive(Default, Eq, PartialEq)]
@@ -1172,11 +1174,11 @@ impl Frame {
             .iter()
             .rev()
             .fold_while(None, |style, request| match request.hitbox_id {
-                None => Done(Some(request.style)),
+                None => Done(Some(request.style.get())),
                 Some(hitbox_id) => Continue(style.or_else(|| {
                     hitbox_id
                         .is_hovered_ignoring_last_input(window)
-                        .then_some(request.style)
+                        .then(|| request.style.get())
                 })),
             })
             .into_inner()
@@ -4949,6 +4951,18 @@ impl Window {
         self.invalidator.debug_assert_paint();
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: Some(hitbox.id),
+            style: Rc::new(Cell::new(style)),
+        });
+    }
+
+    /// Like [`Self::set_cursor_style`], with a style the application can change after the
+    /// frame is painted. The cell is read again after every mouse event is handled, so a
+    /// mouse listener that sets it changes the cursor without a redraw. This method should
+    /// only be called during the paint phase of element drawing.
+    pub fn set_live_cursor_style(&mut self, style: Rc<Cell<CursorStyle>>, hitbox: &Hitbox) {
+        self.invalidator.debug_assert_paint();
+        self.next_frame.cursor_styles.push(CursorStyleRequest {
+            hitbox_id: Some(hitbox.id),
             style,
         });
     }
@@ -4961,7 +4975,7 @@ impl Window {
         self.invalidator.debug_assert_paint();
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: None,
-            style,
+            style: Rc::new(Cell::new(style)),
         })
     }
 
@@ -11882,6 +11896,69 @@ mod tests {
         // the hover.
         let widen = |root: &mut Root, _: &mut Window, _: &mut Context<Root>| root.width = px(300.);
         assert_eq!(update_and_draw(window, &child, cx, widen).0, 1.);
+    }
+
+    #[gpui::test]
+    fn test_live_cursor_style_changes_without_a_paint(cx: &mut TestAppContext) {
+        struct Root {
+            style: Rc<Cell<CursorStyle>>,
+            paints: Rc<Cell<usize>>,
+        }
+
+        impl Render for Root {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let (style, paints) = (self.style.clone(), self.paints.clone());
+                let next = self.style.clone();
+                div()
+                    .size_full()
+                    .on_mouse_move(move |event, _, _| {
+                        next.set(if event.position.x < px(50.) {
+                            CursorStyle::OpenHand
+                        } else {
+                            CursorStyle::Crosshair
+                        })
+                    })
+                    .child(
+                        canvas(
+                            |bounds, window, _| {
+                                window.insert_hitbox(bounds, crate::HitboxBehavior::Normal)
+                            },
+                            move |_, hitbox, window, _| {
+                                paints.set(paints.get() + 1);
+                                window.set_live_cursor_style(style, &hitbox);
+                            },
+                        )
+                        .size_full(),
+                    )
+            }
+        }
+
+        let paints = Rc::new(Cell::new(0));
+        let window = cx.add_window({
+            let paints = paints.clone();
+            |_, _| Root {
+                style: Rc::default(),
+                paints,
+            }
+        });
+        let cursor_observer = cx.clone();
+
+        cx.update_window(window.into(), |_, window, cx| {
+            window.hovered.set(true);
+            window.draw(cx).clear(cx);
+            let painted = paints.get();
+            for (x, expected) in [
+                (10., CursorStyle::OpenHand),
+                (60., CursorStyle::Crosshair),
+                (20., CursorStyle::OpenHand),
+            ] {
+                window.simulate_mouse_move(point(px(x), px(10.)), cx);
+                assert_eq!(cursor_observer.test_platform().cursor_style(), expected);
+            }
+            assert_eq!(paints.get(), painted);
+            assert!(!window.invalidator.is_dirty());
+        })
+        .unwrap();
     }
 
     #[gpui::test]
