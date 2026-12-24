@@ -1,5 +1,5 @@
 use crate::CanvasFontFallback;
-use crate::dispatcher::WebDispatcher;
+use crate::dispatcher::{RunOnWorker, WebDispatcher};
 use crate::display::WebDisplay;
 use crate::events::EventListenerHandle;
 use crate::http_client::FetchHttpClient;
@@ -159,6 +159,19 @@ impl WebPlatform {
         )
     }
 
+    /// Background work runs on the application's own workers, through
+    /// `run_on_worker`. Needs no `multithreaded` feature, only a module built
+    /// with shared memory; in a page without it all work runs on the main
+    /// thread.
+    pub fn new_with_workers(run_on_worker: RunOnWorker) -> Self {
+        Self::build(
+            false,
+            Some(run_on_worker),
+            WebBackendPreference::Auto,
+            CanvasFontFallback::default(),
+        )
+    }
+
     /// Configures browser fallback before any fonts or layouts are cached.
     ///
     /// Loaded fonts remain preferred, except when they cannot supply requested
@@ -168,12 +181,27 @@ impl WebPlatform {
         backend_preference: WebBackendPreference,
         canvas_font_fallback: CanvasFontFallback,
     ) -> Self {
+        Self::build(
+            allow_multi_threading,
+            None,
+            backend_preference,
+            canvas_font_fallback,
+        )
+    }
+
+    fn build(
+        allow_multi_threading: bool,
+        run_on_worker: Option<RunOnWorker>,
+        backend_preference: WebBackendPreference,
+        canvas_font_fallback: CanvasFontFallback,
+    ) -> Self {
         let browser_window =
             web_sys::window().expect("must be running in a browser window context");
         let platform_info = crate::events::platform_info(&browser_window);
         let dispatcher = Arc::new(WebDispatcher::new(
             browser_window.clone(),
             allow_multi_threading,
+            run_on_worker,
         ));
         let background_executor = BackgroundExecutor::new(dispatcher.clone());
         let foreground_executor = ForegroundExecutor::new(dispatcher.clone());

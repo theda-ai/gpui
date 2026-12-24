@@ -43,6 +43,18 @@ pub fn application_with_web_backend(backend_preference: WebBackendPreference) ->
     gpui::Application::with_platform(platform)
 }
 
+/// A web application whose background work runs on the application's own
+/// workers. See [`gpui_platform_web::WebPlatform::new_with_workers`].
+#[cfg(target_family = "wasm")]
+pub fn application_with_workers(
+    run_on_worker: gpui_platform_web::RunOnWorker,
+) -> gpui::Application {
+    let platform = Rc::new(gpui_platform_web::WebPlatform::new_with_workers(
+        run_on_worker,
+    ));
+    gpui::Application::with_platform(platform)
+}
+
 /// Unlike `application`, this function returns a single-threaded web application.
 #[cfg(target_family = "wasm")]
 pub fn single_threaded_web() -> gpui::Application {
