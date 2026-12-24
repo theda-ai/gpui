@@ -142,6 +142,9 @@ struct DirectManipulationEventHandler {
     last_x_offset: Cell<f32>,
     last_y_offset: Cell<f32>,
     scroll_phase: Cell<TouchPhase>,
+    /// The fingers left the touchpad and the gesture's `Ended` went out; what
+    /// still arrives is inertia.
+    lifted: Cell<bool>,
     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
 }
 
@@ -159,11 +162,29 @@ impl DirectManipulationEventHandler {
             last_x_offset: Cell::new(0.0),
             last_y_offset: Cell::new(0.0),
             scroll_phase: Cell::new(TouchPhase::Started),
+            lifted: Cell::new(false),
             pending_events,
         }
     }
 
+    /// The fingers left the touchpad: report the end of the gesture now, not
+    /// when inertia runs out. Scroll inertia that follows is reported as
+    /// `Moved` after `Ended`, the sequence the macOS backend produces for
+    /// momentum.
+    fn lift(&self) {
+        if !self.lifted.replace(true) {
+            self.push_ended();
+        }
+    }
+
     fn end_gesture(&self) {
+        if !self.lifted.replace(false) {
+            self.push_ended();
+        }
+        self.gesture_kind.set(GestureKind::None);
+    }
+
+    fn push_ended(&self) {
         let position = self.mouse_position();
         let modifiers = current_modifiers();
         match self.gesture_kind.get() {
@@ -190,7 +211,6 @@ impl DirectManipulationEventHandler {
             }
             GestureKind::None => {}
         }
-        self.gesture_kind.set(GestureKind::None);
     }
 
     fn mouse_position(&self) -> Point<Pixels> {
@@ -218,6 +238,11 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
         // A new gesture interrupted inertia, so end the old sequence.
         if current == DIRECTMANIPULATION_RUNNING && previous == DIRECTMANIPULATION_INERTIA {
             self.end_gesture();
+        }
+
+        // Contacts lifted with enough speed for the content to coast.
+        if current == DIRECTMANIPULATION_INERTIA {
+            self.lift();
         }
 
         if current == DIRECTMANIPULATION_READY {
@@ -292,6 +317,15 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
             return Ok(());
         }
 
+        // After the lift only a scroll coasts. A pinch has ended, and inertia must
+        // not turn into a new gesture.
+        if self.lifted.get() && self.gesture_kind.get() != GestureKind::Scroll {
+            self.last_scale.set(scale);
+            self.last_x_offset.set(x_offset);
+            self.last_y_offset.set(y_offset);
+            return Ok(());
+        }
+
         let position = self.mouse_position();
         let modifiers = current_modifiers();
 
@@ -299,7 +333,7 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
         // Translation values can shift during a pinch due to the zoom center shifting.
         // We classify each gesture as either scroll or pinch and only emit one type of event.
         // We allow Scroll -> Pinch (a pinch can start with a small pan) but not the reverse.
-        if !float_equals(scale, 1.0) {
+        if !self.lifted.get() && !float_equals(scale, 1.0) {
             if self.gesture_kind.get() != GestureKind::Pinch {
                 self.end_gesture();
                 self.gesture_kind.set(GestureKind::Pinch);

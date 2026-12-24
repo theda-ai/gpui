@@ -152,6 +152,10 @@ impl PlatformDisplay for WindowsDisplay {
         self.visible_bounds
     }
 
+    fn own_scale_factor(&self) -> Option<f32> {
+        Some(self.scale_factor)
+    }
+
     fn refresh_interval(&self) -> Option<std::time::Duration> {
         get_monitor_info(self.handle)
             .log_err()

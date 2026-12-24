@@ -704,6 +704,17 @@ pub trait PlatformDisplay: Debug {
         self.bounds()
     }
 
+    /// The scale factor between this display's logical coordinates and the
+    /// desktop's physical pixels, on platforms where each display has logical
+    /// coordinates of its own (Windows). There, `bounds()` of displays with
+    /// different scale factors can overlap, and a logical point of one display
+    /// names another place on the next: multiply by this factor to compare them.
+    ///
+    /// `None` where all displays share one logical coordinate space.
+    fn own_scale_factor(&self) -> Option<f32> {
+        None
+    }
+
     /// Get the default bounds for this display to place a window
     fn default_bounds(&self) -> Bounds<Pixels> {
         let bounds = self.bounds();
