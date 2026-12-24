@@ -146,9 +146,15 @@ impl MainThreadMailbox {
     }
 }
 
+/// Runs a function on one of the application's own web workers. The workers
+/// share the module's memory, and the call never blocks.
+pub type RunOnWorker = fn(Box<dyn FnOnce() + Send>);
+
 pub struct WebDispatcher {
     main_thread_id: std::thread::ThreadId,
     background_sender: PriorityQueueSender<RunnableVariant>,
+    /// Takes background work instead of this dispatcher's own threads.
+    run_on_worker: Option<RunOnWorker>,
     main_thread_mailbox: Arc<MainThreadMailbox>,
     supports_threads: bool,
     #[cfg(feature = "multithreaded")]
@@ -156,7 +162,13 @@ pub struct WebDispatcher {
 }
 
 impl WebDispatcher {
-    pub fn new(browser_window: web_sys::Window, allow_threads: bool) -> Self {
+    /// `run_on_worker` takes all background work where given; otherwise
+    /// `allow_threads` says whether to start threads for it.
+    pub fn new(
+        browser_window: web_sys::Window,
+        allow_threads: bool,
+        run_on_worker: Option<RunOnWorker>,
+    ) -> Self {
         #[cfg(feature = "multithreaded")]
         let (background_sender, background_receiver) = PriorityQueueReceiver::new();
         #[cfg(not(feature = "multithreaded"))]
@@ -164,21 +176,20 @@ impl WebDispatcher {
 
         let main_thread_mailbox = Arc::new(MainThreadMailbox::new());
 
-        let supports_threads = cfg!(feature = "multithreaded")
-            && allow_threads
-            && shared_memory_supported()
-            && wait_async_supported();
+        let wants_threads =
+            run_on_worker.is_some() || cfg!(feature = "multithreaded") && allow_threads;
+        let supports_threads = wants_threads && shared_memory_supported() && wait_async_supported();
 
         if supports_threads {
             main_thread_mailbox.run_waker_loop(browser_window.clone());
-        } else if cfg!(feature = "multithreaded") && allow_threads {
+        } else if wants_threads {
             log::warn!(
                 "Required WebAssembly threading APIs are unavailable; falling back to single-threaded dispatcher"
             );
         }
 
         #[cfg(feature = "multithreaded")]
-        let background_threads = if supports_threads {
+        let background_threads = if supports_threads && run_on_worker.is_none() {
             let thread_count = browser_window
                 .navigator()
                 .hardware_concurrency()
@@ -215,6 +226,7 @@ impl WebDispatcher {
         Self {
             main_thread_id: std::thread::current().id(),
             background_sender,
+            run_on_worker,
             main_thread_mailbox,
             supports_threads,
             #[cfg(feature = "multithreaded")]
@@ -235,6 +247,13 @@ impl PlatformDispatcher for WebDispatcher {
     fn dispatch(&self, runnable: RunnableVariant, priority: Priority) {
         if !self.supports_threads {
             self.dispatch_on_main_thread(runnable, priority);
+            return;
+        }
+
+        if let Some(run_on_worker) = self.run_on_worker {
+            run_on_worker(Box::new(move || {
+                runnable.run();
+            }));
             return;
         }
 
