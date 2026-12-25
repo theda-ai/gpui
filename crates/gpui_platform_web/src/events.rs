@@ -121,8 +121,9 @@ impl TouchIds {
 const LINES_PER_NOTCH: f32 = 3.0;
 /// `wheelDelta` of one notch, in every browser.
 const WHEEL_DELTA_PER_NOTCH: f64 = 120.0;
-/// Wheel events closer together than this come from the same device.
-const WHEEL_GESTURE_MS: f64 = 200.0;
+/// Wheel events closer together than this come from the same device. Longer than
+/// a slow frame, which holds back the events of one swipe.
+const WHEEL_GESTURE_MS: f64 = 1000.0;
 
 /// Tells the notches of a mouse wheel from a trackpad's scroll. Chrome and
 /// Safari report both in pixels, and only `wheelDelta` differs: a notch is a
@@ -1596,14 +1597,14 @@ mod tests {
         );
     }
 
-    /// `(deltaY, wheelDeltaY)` of vertical events, 16 ms apart.
+    /// `(deltaY, wheelDeltaY)` of vertical events, one per slow frame.
     fn scrolls(events: &[(f64, f64)]) -> Vec<ScrollDelta> {
         let mut device = WheelDevice::default();
         events
             .iter()
             .enumerate()
             .map(|(i, &(y, wheel))| {
-                device.scroll((0.0, y), Some((0.0, wheel)), 1000.0 + 16.0 * i as f64)
+                device.scroll((0.0, y), Some((0.0, wheel)), 1000.0 + 350.0 * i as f64)
             })
             .collect()
     }
