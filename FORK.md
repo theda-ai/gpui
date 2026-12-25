@@ -15,6 +15,7 @@ This is a fork of [zed-industries/gpui](https://github.com/zed-industries/gpui).
 | `gpui: a cursor style that changes without a redraw (Window::set_live_cursor_style)` | `crates/gpui` |
 | `gpui: a display's own scale factor; touchpad gestures end at the lift on Windows` | `crates/gpui`, `crates/gpui_platform_windows` |
 | `gpui_platform_web: keys of every layout, AltGr, dead keys and Option; CJK fallback with own workers` | `crates/gpui_platform`, `crates/gpui_platform_web` |
+| `gpui_platform_web: a mouse wheel's notch is lines, a trackpad's scroll pixels` | `crates/gpui_platform_web` |
 
 The first two were carried by the previous fork, `theda-ai/gpui-legacy` (a path-filtered
 copy of the Zed monorepo), and re-applied here on upstream commit `47ef46c7c`

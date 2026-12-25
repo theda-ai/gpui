@@ -59,6 +59,7 @@ renames **Unreleased** to the version and date, and starts a new empty
 ### Fixed
 
 - gpui_platform_web: Shortcuts work with a keyboard layout that has no Latin letters and with Option on a Mac; `Keystroke::key` is then the letter or digit at that place of a US keyboard.
+- gpui_platform_web: A notch of a mouse wheel is `ScrollDelta::Lines` in Chrome and Safari too, not only in Firefox; a trackpad's scroll stays `ScrollDelta::Pixels`.
 - gpui_platform_web: `Keystroke::key_char` carries characters outside ASCII, a character typed with AltGr on Windows is text rather than a Control and Alt chord, and the letters of a composition no longer arrive as key presses as well.
 - gpui_platform_windows: A precision touchpad scroll or pinch reports `TouchPhase::Ended` when the fingers lift, not when inertia runs out. Scroll inertia follows as `Moved`, as on macOS.
 - gpui: `#[gpui::bench]`, `bench_group!`, and `bench_main!` reach Criterion through gpui, so a benchmark crate no longer needs its own `criterion` dependency to use them. ([#286](https://github.com/zed-industries/gpui/pull/286))
