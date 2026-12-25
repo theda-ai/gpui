@@ -117,6 +117,64 @@ impl TouchIds {
     }
 }
 
+/// Lines one notch of a mouse wheel scrolls, as the Linux backend counts it.
+const LINES_PER_NOTCH: f32 = 3.0;
+/// `wheelDelta` of one notch, in every browser.
+const WHEEL_DELTA_PER_NOTCH: f64 = 120.0;
+/// Wheel events closer together than this come from the same device. Longer than
+/// a slow frame, which holds back the events of one swipe.
+const WHEEL_GESTURE_MS: f64 = 1000.0;
+
+/// Tells the notches of a mouse wheel from a trackpad's scroll. Chrome and
+/// Safari report both in pixels, and only `wheelDelta` differs: a notch is a
+/// multiple of 120, while a trackpad's is three times its pixels.
+#[derive(Default)]
+pub(crate) struct WheelDevice {
+    last_time: Option<f64>,
+    last_was_notch: bool,
+}
+
+impl WheelDevice {
+    /// The scroll of one `wheel` event: `pixels` is its `(deltaX, deltaY)`,
+    /// `wheel_delta` its `(wheelDeltaX, wheelDeltaY)` where the browser has them.
+    fn scroll(
+        &mut self,
+        pixels: (f64, f64),
+        wheel_delta: Option<(f64, f64)>,
+        time: f64,
+    ) -> ScrollDelta {
+        let same_gesture = self
+            .last_time
+            .is_some_and(|last| (0.0..WHEEL_GESTURE_MS).contains(&(time - last)));
+        let notch = wheel_delta.filter(|&(x, y)| {
+            let whole = |delta: f64| delta % WHEEL_DELTA_PER_NOTCH == 0.0;
+            if (x == 0.0 && y == 0.0) || !whole(x) || !whole(y) {
+                return false;
+            }
+            // A trackpad passes through 40 px, whose `wheelDelta` is 120. Safari
+            // gives a notch the same numbers, so there the gesture decides.
+            let like_trackpad = x == -3.0 * pixels.0 && y == -3.0 * pixels.1;
+            !like_trackpad || !same_gesture || self.last_was_notch
+        });
+        self.last_time = Some(time);
+        self.last_was_notch = notch.is_some();
+        match notch {
+            Some((x, y)) => {
+                let lines = |delta: f64| (delta / WHEEL_DELTA_PER_NOTCH) as f32 * LINES_PER_NOTCH;
+                ScrollDelta::Lines(point(lines(x), lines(y)))
+            }
+            None => ScrollDelta::Pixels(point(px(-pixels.0 as f32), px(-pixels.1 as f32))),
+        }
+    }
+}
+
+/// `(wheelDeltaX, wheelDeltaY)`, which Firefox leaves out of some events and
+/// `web_sys` does not know.
+fn wheel_delta(event: &web_sys::WheelEvent) -> Option<(f64, f64)> {
+    let read = |name: &str| js_sys::Reflect::get(event, &name.into()).ok()?.as_f64();
+    Some((read("wheelDeltaX")?, read("wheelDeltaY")?))
+}
+
 impl Default for ClickState {
     fn default() -> Self {
         Self {
@@ -663,10 +721,11 @@ impl WebWindowInner {
             let delta = if delta_mode == 1 {
                 ScrollDelta::Lines(point(-event.delta_x() as f32, -event.delta_y() as f32))
             } else {
-                ScrollDelta::Pixels(point(
-                    px(-event.delta_x() as f32),
-                    px(-event.delta_y() as f32),
-                ))
+                this.wheel_device.borrow_mut().scroll(
+                    (event.delta_x(), event.delta_y()),
+                    wheel_delta(&event),
+                    event.time_stamp(),
+                )
             };
 
             {
@@ -1536,5 +1595,54 @@ mod tests {
             keystroke_modifiers("!", control_shift),
             Modifiers::control()
         );
+    }
+
+    /// `(deltaY, wheelDeltaY)` of vertical events, one per slow frame.
+    fn scrolls(events: &[(f64, f64)]) -> Vec<ScrollDelta> {
+        let mut device = WheelDevice::default();
+        events
+            .iter()
+            .enumerate()
+            .map(|(i, &(y, wheel))| {
+                device.scroll((0.0, y), Some((0.0, wheel)), 1000.0 + 350.0 * i as f64)
+            })
+            .collect()
+    }
+
+    fn are_notches(events: &[(f64, f64)]) -> Vec<bool> {
+        let notch = |delta: &ScrollDelta| matches!(delta, ScrollDelta::Lines(_));
+        scrolls(events).iter().map(notch).collect()
+    }
+
+    #[test]
+    fn a_wheel_notch_is_lines_in_every_browser() {
+        // Chrome on Linux and Windows, Chrome with a zoomed page, Chrome on a
+        // Mac (accelerated), Safari.
+        for (y, wheel) in [
+            (120.0, -120.0),
+            (100.0, -120.0),
+            (66.67, -120.0),
+            (4.000244140625, -120.0),
+            (40.0, -120.0),
+        ] {
+            let delta = scrolls(&[(y, wheel)])[0];
+            assert!(
+                matches!(delta, ScrollDelta::Lines(l) if l.y == -LINES_PER_NOTCH && l.x == 0.0),
+                "{y} {wheel}: {delta:?}"
+            );
+        }
+        assert_eq!(are_notches(&[(40.0, -120.0), (80.0, -240.0)]), [true, true]);
+    }
+
+    #[test]
+    fn a_trackpad_stays_in_pixels() {
+        // A swipe that passes through 40 px.
+        let swipe = [(4.0, -12.0), (23.0, -69.0), (40.0, -120.0), (31.0, -93.0)];
+        assert_eq!(are_notches(&swipe), [false; 4]);
+        assert!(matches!(scrolls(&swipe)[1], ScrollDelta::Pixels(p) if p.y == px(-23.0)));
+        // A pinch, and a browser without `wheelDelta`.
+        assert_eq!(are_notches(&[(1.5, -4.5), (0.0, 0.0)]), [false; 2]);
+        let none = WheelDevice::default().scroll((0.0, 120.0), None, 0.0);
+        assert!(matches!(none, ScrollDelta::Pixels(_)));
     }
 }
