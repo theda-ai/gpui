@@ -324,10 +324,10 @@ impl WebWindowInner {
                     return;
                 };
                 this.state.borrow_mut().mouse_position = position;
-                if this.touch_tap_candidate.get().is_none() {
-                    this.touch_tap_candidate
-                        .set(Some((event.pointer_id(), position)));
-                }
+                // A second finger makes it a pinch, which is no tap.
+                let alone = this.touch_ids.borrow().active.len() == 1;
+                this.touch_tap_candidate
+                    .set(alone.then_some((event.pointer_id(), position)));
                 this.dispatch_input(PlatformInput::Touch(TouchEvent {
                     id: touch_id,
                     phase: TouchPhase::Started,

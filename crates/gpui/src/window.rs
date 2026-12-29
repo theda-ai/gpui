@@ -6910,6 +6910,13 @@ impl Window {
         self.touch_prediction_enabled = enabled;
     }
 
+    /// Sets whether a pan of one finger keeps to the axis it starts along, which
+    /// is the default, or moves freely in both, for a window whose content is a
+    /// canvas. A container that scrolls along one axis takes only that part.
+    pub fn set_touch_pans_lock_to_axis(&mut self, lock: bool) {
+        self.touch_gestures.set_pans_lock_to_axis(lock);
+    }
+
     /// Runs the portable gesture recognizer over a raw touch event and
     /// dispatches whatever it resolves (scroll steps, synthesized taps)
     /// through the ordinary mouse-event path.
@@ -6965,6 +6972,11 @@ impl Window {
                 self.dispatch_mouse_event(&down, cx);
                 cx.propagate_event = true;
                 self.dispatch_mouse_event(&up, cx);
+            }
+            RecognizedTouchGesture::Pinch(pinch) => {
+                self.mouse_position = pinch.position;
+                cx.propagate_event = true;
+                self.dispatch_mouse_event(&pinch, cx);
             }
             RecognizedTouchGesture::TouchDrag(touch_drag) => {
                 self.mouse_position = touch_drag.start_position;
