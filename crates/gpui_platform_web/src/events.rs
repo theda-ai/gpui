@@ -5,8 +5,8 @@ use gpui::{
     Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, GestureTuning,
     Image, ImageFormat, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent,
     MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection,
-    Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent, TouchId,
-    TouchPhase, point, px,
+    PinchEvent, Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent,
+    TouchId, TouchPhase, point, px,
 };
 use wasm_bindgen::prelude::*;
 
@@ -168,6 +168,63 @@ impl WheelDevice {
     }
 }
 
+/// Pixels a `wheel` event of a trackpad's pinch stays under: 50 is a zoom of
+/// 1.6 times within one frame. A mouse wheel turned with Control held while the
+/// page did not see the key goes 100 or more.
+const PINCH_WHEEL_MAX: f64 = 50.0;
+
+/// A trackpad's pinch. Chrome, Edge and Firefox report it as a `wheel` event
+/// with Control set although no key is held; Safari has gesture events, whose
+/// scale counts from the start of the gesture.
+#[derive(Default)]
+pub(crate) struct TrackpadPinch {
+    last_time: Option<f64>,
+    scale: f64,
+}
+
+impl TrackpadPinch {
+    /// The zoom of one `wheel` event, or `None` when it is a scroll.
+    /// `control_held` is whether the key itself is down.
+    fn wheel(
+        &mut self,
+        control: bool,
+        control_held: bool,
+        pixels: (f64, f64),
+        time: f64,
+    ) -> Option<(f32, TouchPhase)> {
+        if !control || control_held || pixels.0 != 0.0 || pixels.1.abs() >= PINCH_WHEEL_MAX {
+            return None;
+        }
+        // Nothing marks the end of a pinch, so a pause does.
+        let same_gesture = self
+            .last_time
+            .is_some_and(|last| (0.0..WHEEL_GESTURE_MS).contains(&(time - last)));
+        self.last_time = Some(time);
+        let phase = if same_gesture {
+            TouchPhase::Moved
+        } else {
+            TouchPhase::Started
+        };
+        // Chromium's own rule for the scale, `touchpad_pinch_event_queue.cc`.
+        Some(((-pixels.1 / 100.0).exp_m1() as f32, phase))
+    }
+
+    /// The zoom since the last gesture event, which had its own `scale`.
+    fn gesture(&mut self, scale: f64, phase: TouchPhase) -> f32 {
+        let last = if phase == TouchPhase::Started {
+            1.0
+        } else {
+            self.scale
+        };
+        self.scale = scale;
+        if last > 0.0 && scale > 0.0 {
+            (scale / last - 1.0) as f32
+        } else {
+            0.0
+        }
+    }
+}
+
 /// `(wheelDeltaX, wheelDeltaY)`, which Firefox leaves out of some events and
 /// `web_sys` does not know.
 fn wheel_delta(event: &web_sys::WheelEvent) -> Option<(f64, f64)> {
@@ -228,6 +285,7 @@ impl WebWindowInner {
             self.register_blur(),
             self.register_pointer_enter(),
         ];
+        handles.extend(self.register_trackpad_gestures());
         handles.extend(self.register_selection_change());
         handles.extend(self.register_visibility_change());
         handles.extend(self.register_appearance_change());
@@ -718,6 +776,30 @@ impl WebWindowInner {
             let modifiers = modifiers_from_wheel_event(mouse_event, this.is_mac);
 
             let delta_mode = event.delta_mode();
+            let control_held = this.state.borrow().modifiers.control;
+            let pinch = (delta_mode == 0)
+                .then(|| {
+                    this.trackpad_pinch.borrow_mut().wheel(
+                        modifiers.control,
+                        control_held,
+                        (event.delta_x(), event.delta_y()),
+                        event.time_stamp(),
+                    )
+                })
+                .flatten();
+            if let Some((delta, phase)) = pinch {
+                this.dispatch_input(PlatformInput::Pinch(PinchEvent {
+                    position,
+                    delta,
+                    modifiers: Modifiers {
+                        control: false,
+                        ..modifiers
+                    },
+                    phase,
+                }));
+                return;
+            }
+
             let delta = if delta_mode == 1 {
                 ScrollDelta::Lines(point(-event.delta_x() as f32, -event.delta_y() as f32))
             } else {
@@ -740,6 +822,44 @@ impl WebWindowInner {
                 touch_phase: TouchPhase::Moved,
                 source: ScrollSource::Pointer,
             }));
+        })
+    }
+
+    /// Safari's pinch on a trackpad. Its gesture events also follow two fingers
+    /// on a touch screen, which arrive as touches of their own.
+    fn register_trackpad_gestures(self: &Rc<Self>) -> [EventListenerHandle; 3] {
+        [
+            ("gesturestart", TouchPhase::Started),
+            ("gesturechange", TouchPhase::Moved),
+            ("gestureend", TouchPhase::Ended),
+        ]
+        .map(|(event_name, phase)| {
+            let this = Rc::clone(self);
+            self.listen_non_passive(event_name, move |event: JsValue| {
+                if let Some(event) = event.dyn_ref::<web_sys::Event>() {
+                    event.prevent_default();
+                }
+                if !this.touch_ids.borrow().active.is_empty() {
+                    return;
+                }
+                let Some(scale) = js_sys::Reflect::get(&event, &"scale".into())
+                    .ok()
+                    .and_then(|scale| scale.as_f64())
+                else {
+                    return;
+                };
+                let delta = this.trackpad_pinch.borrow_mut().gesture(scale, phase);
+                let (position, modifiers) = {
+                    let state = this.state.borrow();
+                    (state.mouse_position, state.modifiers)
+                };
+                this.dispatch_input(PlatformInput::Pinch(PinchEvent {
+                    position,
+                    delta,
+                    modifiers,
+                    phase,
+                }));
+            })
         })
     }
 
@@ -1595,6 +1715,35 @@ mod tests {
             keystroke_modifiers("!", control_shift),
             Modifiers::control()
         );
+    }
+
+    #[test]
+    fn a_trackpad_pinch_is_told_from_a_scroll() {
+        let mut pinch = TrackpadPinch::default();
+        // Fingers apart by 10 % in each of two frames.
+        let step = -100.0 * 1.1f64.ln();
+        let (delta, phase) = pinch.wheel(true, false, (0.0, step), 5000.0).unwrap();
+        assert!((delta - 0.1).abs() < 1e-6);
+        assert_eq!(phase, TouchPhase::Started);
+        let (_, phase) = pinch.wheel(true, false, (0.0, step), 5016.0).unwrap();
+        assert_eq!(phase, TouchPhase::Moved);
+        let (delta, phase) = pinch.wheel(true, false, (0.0, -step), 9000.0).unwrap();
+        assert!((delta - (1.0 / 1.1 - 1.0)).abs() < 1e-6);
+        assert_eq!(phase, TouchPhase::Started);
+
+        assert!(pinch.wheel(false, false, (0.0, step), 9010.0).is_none());
+        assert!(pinch.wheel(true, true, (0.0, step), 9010.0).is_none());
+        assert!(pinch.wheel(true, false, (0.0, 100.0), 9010.0).is_none());
+    }
+
+    #[test]
+    fn a_safari_gesture_zooms_by_what_it_grew_since_the_last_event() {
+        let mut pinch = TrackpadPinch::default();
+        assert_eq!(pinch.gesture(1.0, TouchPhase::Started), 0.0);
+        assert_eq!(pinch.gesture(1.5, TouchPhase::Moved), 0.5);
+        assert_eq!(pinch.gesture(3.0, TouchPhase::Moved), 1.0);
+        assert_eq!(pinch.gesture(3.0, TouchPhase::Ended), 0.0);
+        assert_eq!(pinch.gesture(1.0, TouchPhase::Started), 0.0);
     }
 
     /// `(deltaY, wheelDeltaY)` of vertical events, one per slow frame.
