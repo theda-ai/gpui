@@ -1,6 +1,7 @@
 use crate::display::WebDisplay;
 use crate::events::{
-    ClickState, EventListenerHandle, TouchIds, WebEventListeners, WheelDevice, is_mac_platform,
+    ClickState, EventListenerHandle, TouchIds, TrackpadPinch, WebEventListeners, WheelDevice,
+    is_mac_platform,
 };
 use crate::ime_mirror::ImeMirror;
 use crate::platform::WebWindowLifecycle;
@@ -65,6 +66,7 @@ pub(crate) struct WebWindowInner {
     pub(crate) click_state: RefCell<ClickState>,
     pub(crate) touch_ids: RefCell<TouchIds>,
     pub(crate) wheel_device: RefCell<WheelDevice>,
+    pub(crate) trackpad_pinch: RefCell<TrackpadPinch>,
     pub(crate) pressed_button: Cell<Option<MouseButton>>,
     pub(crate) last_physical_size: Cell<(u32, u32)>,
     pub(crate) notify_scale: Cell<bool>,
@@ -220,6 +222,7 @@ impl WebWindow {
             click_state: RefCell::new(ClickState::default()),
             touch_ids: RefCell::new(TouchIds::default()),
             wheel_device: RefCell::new(WheelDevice::default()),
+            trackpad_pinch: RefCell::new(TrackpadPinch::default()),
             pressed_button: Cell::new(None),
             last_physical_size: Cell::new((0, 0)),
             notify_scale: Cell::new(false),
